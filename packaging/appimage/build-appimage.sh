@@ -382,7 +382,20 @@ log "Assembling AppDir metadata"
 install -Dm755 "$SCRIPT_DIR/AppRun" "$APPDIR/AppRun"
 install -Dm644 "$APPDIR/usr/share/applications/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
 install -Dm644 "$APPDIR/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg" "$APPDIR/$APP_ID.svg"
-ln -sf "$APP_ID.svg" "$APPDIR/.DirIcon"
+# .DirIcon must be a PNG (appimagetool will refuse an SVG one).
+"$PYTHON_BIN" - "$APPDIR/$APP_ID.svg" "$APPDIR/.DirIcon" <<'PY'
+import sys
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+
+GdkPixbuf.Pixbuf.new_from_file_at_scale(sys.argv[1], 256, 256, True).savev(
+    sys.argv[2], "png", [], [])
+PY
+# appimagetool looks for the AppStream file under its older name.
+ln -sf "$APP_ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$APP_ID.appdata.xml"
 
 # --------------------------------------------------------------------------
 # 11. Smoke-test the bundle on both C libraries, under AppRun's environment
@@ -410,10 +423,11 @@ smoke_test bundled
 # 12. Pack it.
 # --------------------------------------------------------------------------
 log "Building the AppImage"
-APPIMAGETOOL=${APPIMAGETOOL:-$(command -v appimagetool || true)}
+# Not whatever appimagetool is on PATH: an old AppImageKit build embeds a
+# runtime needing libfuse2, which current distros don't install. The current
+# AppImage/appimagetool (libfuse3 runtime) unless APPIMAGETOOL names one.
+APPIMAGETOOL=${APPIMAGETOOL:-}
 if [ -z "$APPIMAGETOOL" ] || [ ! -x "$APPIMAGETOOL" ]; then
-    # AppImage/appimagetool: its runtime uses libfuse3, which current distros
-    # install; the archived AppImageKit one needs libfuse2.
     APPIMAGETOOL=$BUILD_DIR/appimagetool
     curl -fsSL -o "$APPIMAGETOOL" \
         "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
