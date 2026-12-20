@@ -15,3 +15,12 @@ packaging/flatpak/build/
 packaging/flatpak/.flatpak-builder/
 packaging/flatpak/repo/
 subprojects/.wraplock
+# Debian build output
+debian/.ghostty-vt/
+debian/cassa/
+debian/files
+debian/*.debhelper*
+debian/*.substvars
+debian/.debhelper/
+debian/debhelper-build-stamp
+obj-*/

@@ -1,0 +1,39 @@
+#!/usr/bin/make -f
+# Build Cassa with Meson, the upstream build system: it installs the launcher,
+# the Python package, the desktop entry, metainfo and icon, and the private
+# gtkghostty terminal widget.
+
+#export DH_VERBOSE = 1
+
+include /usr/share/dpkg/architecture.mk
+
+%:
+	dh $@ --with python3 --buildsystem=meson
+
+# The gtkghostty terminal widget is part of every build, against the prebuilt
+# libghostty-vt from gtkghostty's releases (packaging/libghostty-vt.py,
+# pinned by SHA-256; it needs network unless its cache is filled).
+GHOSTTY_VT_PREFIX = $(CURDIR)/debian/.ghostty-vt
+
+override_dh_auto_configure:
+	python3 packaging/libghostty-vt.py --arch $(DEB_HOST_GNU_CPU) --prefix $(GHOSTTY_VT_PREFIX)
+	PKG_CONFIG_PATH=$(GHOSTTY_VT_PREFIX)/lib/pkgconfig$${PKG_CONFIG_PATH:+:$$PKG_CONFIG_PATH} \
+		dh_auto_configure -- -Dgtkghostty=enabled
+
+execute_after_dh_clean:
+	rm -rf $(GHOSTTY_VT_PREFIX)
+
+# The widget and its libghostty-vt in /usr/lib/<triplet>/cassa are private to
+# the app: no shlibs file for them, and the unversioned .so link is a
+# development file. -l lets dpkg-shlibdeps find the libghostty-vt copy the
+# widget links to in that directory.
+PRIVATE_LIBDIR = usr/lib/$(DEB_HOST_MULTIARCH)/cassa
+
+override_dh_makeshlibs:
+	dh_makeshlibs -X$(PRIVATE_LIBDIR)
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/debian/cassa/$(PRIVATE_LIBDIR)
+
+execute_after_dh_auto_install:
+	rm -f debian/cassa/$(PRIVATE_LIBDIR)/libgtkghostty-1.so

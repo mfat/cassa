@@ -1,0 +1,54 @@
+"""Every file that carries the version agrees (scripts/bump-version.py)."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _find(path, pattern):
+    match = re.search(pattern, (ROOT / path).read_text(encoding="utf-8"), re.M)
+    assert match, f"{path}: no version found"
+    return match.group(1)
+
+
+def test_versions_agree():
+    version = _find("cassa/__init__.py", r'^__version__ = "([^"]+)"')
+    found = {
+        "meson.build": _find("meson.build", r"^  version: '([^']+)'"),
+        "pyproject.toml": _find("pyproject.toml", r'^version = "([^"]+)"'),
+        "cassa.spec": _find("packaging/fedora/cassa.spec",
+                            r"^Version:\s+%\{\?version\}%\{!\?version:([^}]+)\}"),
+        "PKGBUILD": _find("packaging/arch/PKGBUILD", r"^pkgver=(.+)$"),
+        "debian/changelog": _find("debian/changelog", r"^cassa \(([^)]+)\)"),
+        "metainfo": _find("data/io.github.mfat.Cassa.metainfo.xml",
+                          r'<release version="([^"]+)"'),
+        "CHANGELOG.md": _find("CHANGELOG.md", r"^## \[(\d+\.\d+\.\d+)\]"),
+        "spec %changelog": _find("packaging/fedora/cassa.spec",
+                                 r"^\* .* - (\d+\.\d+\.\d+)-\d+$"),
+    }
+    assert found == dict.fromkeys(found, version), found
+
+
+def test_bump_script_runs_on_a_copy(tmp_path):
+    files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"],
+                           cwd=ROOT, capture_output=True, text=True, check=True)
+    for name in files.stdout.splitlines():
+        if name.startswith("subprojects/") or not (ROOT / name).is_file():
+            continue
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / name).read_bytes())
+    subprocess.run([sys.executable, str(tmp_path / "scripts/bump-version.py"),
+                    "9.8.7", "--date", "2030-01-02"], check=True,
+                   capture_output=True)
+    copy = tmp_path
+    assert '__version__ = "9.8.7"' in (copy / "cassa/__init__.py").read_text()
+    assert "## [9.8.7] - 2030-01-02" in (copy / "CHANGELOG.md").read_text()
+    assert (copy / "debian/changelog").read_text().startswith("cassa (9.8.7)")
+    assert '<release version="9.8.7" date="2030-01-02">' in (
+        copy / "data/io.github.mfat.Cassa.metainfo.xml").read_text()
+    deb_lines = (copy / "debian/changelog").read_text().splitlines()
+    assert all(len(line) <= 80 for line in deb_lines[:12])

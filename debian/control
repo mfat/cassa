@@ -1,0 +1,44 @@
+Source: cassa
+Section: admin
+Priority: optional
+Maintainer: Mehdi <mah.fat@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               python3-all,
+               meson (>= 0.59),
+               ninja-build,
+               pkgconf,
+               desktop-file-utils,
+               appstream,
+# gtkghostty (subprojects/gtkghostty), built into /usr/lib/<triplet>/cassa
+# for terminal tabs, against the prebuilt libghostty-vt (debian/rules).
+               libgtk-4-dev,
+               gobject-introspection,
+               libgirepository1.0-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/mfat/cassa
+Rules-Requires-Root: no
+X-Python3-Version: >= 3.9
+
+Package: cassa
+# Not all: the gtkghostty terminal widget is compiled into the package.
+# amd64 and arm64: the CPUs the prebuilt libghostty-vt exists for.
+Architecture: amd64 arm64
+Depends: ${python3:Depends},
+         ${misc:Depends},
+         ${shlibs:Depends},
+         python3-gi,
+         gir1.2-gtk-4.0,
+         gir1.2-adw-1 (>= 1.6),
+         gir1.2-secret-1,
+         openssh-client
+# gir1.2-girepository-2.0: how PyGObject before 3.52 adds the bundled
+# terminal's directory to its search paths.
+Recommends: docker.io | docker-ce-cli | podman,
+            gir1.2-girepository-2.0
+Description: manage Docker and Podman containers, locally or over SSH
+ Cassa is a native GTK4/Adwaita manager for Docker or Podman, on your
+ machine or on remote hosts over SSH. Containers grouped by Compose stack,
+ logs, shells in a built-in terminal, Compose stacks, images with update
+ checks, volumes and networks. It runs the docker or podman command-line
+ tool you already have installed.

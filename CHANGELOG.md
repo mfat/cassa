@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Cassa. `scripts/bump-version.py` turns the
+**Unreleased** section into a release and copies its notes into the
+AppStream metainfo, `debian/changelog` and the RPM spec.
+
+## [Unreleased]
+
+- SSH hosts can log in with a password: Cassa asks once per session and can
+  remember it in the system keyring
+- Packages: .deb, .rpm, Arch (AUR) PKGBUILD and AppImage, built by the
+  release workflow
+- The Flatpak builds on GNOME 51
+
+## [0.2.0] - 2026-12-20
+
+- Renamed to Cassa, with a redesigned interface kept in step with SSH Pilot's
+  Docker Console
+- Containers in a table grouped by Compose stack, with a side panel for
+  details, logs and stats
+- Logs for whole stacks, image update checks, Compose file editing and a
+  volume file browser
+- Add SSH hosts from the host menu and manage their containers
+- Toolbox and Distrobox containers are recognised
+- Terminal tabs use gtkghostty
+
+## [0.1.0] - 2026-06-23
+
+- Initial standalone release: local Docker/Podman management

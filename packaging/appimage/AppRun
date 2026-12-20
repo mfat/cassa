@@ -1,0 +1,65 @@
+#!/bin/sh
+# AppRun for the Cassa AppImage (adapted from SSH Pilot's).
+#
+# The bundled binaries find their libraries through an $ORIGIN RPATH written by
+# build-appimage.sh, so this script deliberately does NOT export
+# LD_LIBRARY_PATH, PYTHONHOME or PYTHONPATH: Cassa runs the host's docker,
+# podman and ssh, and a leaked library or Python path would break them. What
+# is set below is the data GTK can only find through the environment, and the
+# choice of C library.
+
+set -eu
+
+SELF=$(readlink -f "$0")
+APPDIR=${APPDIR:-$(dirname "$SELF")}
+export APPDIR
+
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export GI_TYPELIB_PATH="$APPDIR/usr/lib/girepository-1.0"
+# Additive in GLib: host schemas stay reachable through XDG_DATA_DIRS.
+export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"
+export GIO_MODULE_DIR="$APPDIR/usr/lib/gio/modules"
+
+# The loaders.cache names the loaders by absolute path, only known once the
+# AppImage is mounted: written per user rather than into the read-only mount.
+pixbuf_template="$APPDIR/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.in"
+if [ -f "$pixbuf_template" ]; then
+    pixbuf_cache_dir="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/cassa/appimage"
+    if mkdir -p "$pixbuf_cache_dir" 2>/dev/null &&
+       sed "s|@APPDIR@|$APPDIR|g" "$pixbuf_template" \
+           > "$pixbuf_cache_dir/loaders.cache" 2>/dev/null; then
+        export GDK_PIXBUF_MODULEDIR="$APPDIR/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders"
+        export GDK_PIXBUF_MODULE_FILE="$pixbuf_cache_dir/loaders.cache"
+    fi
+fi
+
+# The C library. A host at least as new as the build host runs the app on its
+# own glibc; an older one gets the bundled glibc through python3-bundled-libc.
+# The host's is preferred whenever it can work, because the libraries still
+# taken from the host (GL drivers, X11, fonts) are built against it.
+# CASSA_APPIMAGE_LIBC=host|bundled overrides the choice, for diagnosis.
+version_older() { # $1 < $2, both "major.minor"
+    [ "${1%%.*}" -lt "${2%%.*}" ] ||
+        { [ "${1%%.*}" -eq "${2%%.*}" ] && [ "${1#*.}" -lt "${2#*.}" ]; }
+}
+
+use_bundled_libc() {
+    case "${CASSA_APPIMAGE_LIBC:-auto}" in
+        bundled) return 0 ;;
+        host) return 1 ;;
+    esac
+    bundled=$(cat "$APPDIR/usr/lib/libc/VERSION" 2>/dev/null) || return 1
+    host=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
+    host=${host#glibc }
+    case "$host.$bundled" in
+        *[!0-9.]*) return 1 ;;
+    esac
+    version_older "$host" "$bundled"
+}
+
+CASSA_PYTHON="$APPDIR/usr/bin/python3"
+if use_bundled_libc; then
+    CASSA_PYTHON="$APPDIR/usr/bin/python3-bundled-libc"
+fi
+
+exec "$CASSA_PYTHON" "$APPDIR/usr/bin/cassa" "$@"

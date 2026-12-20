@@ -71,8 +71,14 @@ configure_file(
   install_dir: moduledir / 'cassa',
 )
 
+# Fedora puts /usr/sbin first on PATH, where python3 is a link back to
+# /usr/bin: record the canonical path for the launcher's #! line.
+python_path = py.full_path()
+if python_path.startswith('/usr/sbin/')
+  python_path = '/usr/bin/' + fs.name(python_path)
+endif
 launcher_conf = configuration_data()
-launcher_conf.set('PYTHON', py.full_path())
+launcher_conf.set('PYTHON', python_path)
 launcher_conf.set('MODULEDIR', moduledir)
 configure_file(
   input: 'bin/cassa.in',

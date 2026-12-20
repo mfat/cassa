@@ -1,0 +1,86 @@
+# Cassa RPM. Build from a release tag:
+#   spectool -g -R packaging/fedora/cassa.spec && rpmbuild -bb packaging/fedora/cassa.spec
+# libghostty-vt (for the gtkghostty terminal) is a source file here, so the
+# build itself needs no network.
+
+%global ghostty_vt 1.0.0
+%global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
+
+Name:           cassa
+Version:        %{?version}%{!?version:0.2.0}
+Release:        1%{?dist}
+Summary:        Manage Docker and Podman containers, locally or over SSH
+# GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT
+URL:            https://github.com/mfat/cassa
+Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
+Source1:        %{ghostty_rel}/libghostty-vt-%{ghostty_vt}-linux-x86_64.tar.gz
+Source2:        %{ghostty_rel}/libghostty-vt-%{ghostty_vt}-linux-aarch64.tar.gz
+# The gtkghostty widget is compiled in; libghostty-vt exists for these two.
+ExclusiveArch:  x86_64 aarch64
+
+BuildRequires:  meson >= 0.59
+BuildRequires:  ninja-build
+BuildRequires:  gcc
+BuildRequires:  python3-devel
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(gobject-introspection-1.0)
+BuildRequires:  desktop-file-utils
+BuildRequires:  appstream
+
+# The private widget and libghostty-vt in %%{_libdir}/cassa: nothing else
+# may link to them, and nothing should be required because of them.
+%global __provides_exclude_from ^%{_libdir}/%{name}/.*$
+# The prebuilt libghostty-vt is stripped without a build-id note.
+%global _missing_build_ids_terminate_build 0
+%global __requires_exclude ^libghostty-vt\\.so.*$
+%{!?_metainfodir:%global _metainfodir %{_datadir}/metainfo}
+
+Requires:       python3-gobject
+Requires:       gtk4 >= 4.14
+Requires:       libadwaita >= 1.6
+Requires:       libsecret
+Requires:       openssh-clients
+Recommends:     (podman or docker-cli or moby-engine)
+
+%description
+Cassa is a native GTK4/Adwaita manager for Docker or Podman, on your machine
+or on remote hosts over SSH. Containers grouped by Compose stack, logs, shells
+in a built-in terminal, Compose stacks, images with update checks, volumes and
+networks. It runs the docker or podman command-line tool you already have.
+
+%prep
+%autosetup -n %{name}-%{version}
+# Both NOTICE files land in the licence directory: keep them apart.
+cp -p subprojects/gtkghostty/NOTICE gtkghostty-NOTICE
+cp -p subprojects/gtkghostty/COPYING gtkghostty-COPYING
+
+%build
+python3 packaging/libghostty-vt.py --arch %{_arch} --cache %{_sourcedir} \
+    --prefix %{_builddir}/ghostty-vt
+export PKG_CONFIG_PATH=%{_builddir}/ghostty-vt/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
+%meson -Dgtkghostty=enabled
+%meson_build
+
+%install
+%meson_install
+# The private widget's unversioned link is a development file.
+rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
+
+%check
+%meson_test
+
+%files
+%license LICENSE NOTICE
+%license gtkghostty-COPYING gtkghostty-NOTICE
+%doc README.md
+%{_bindir}/cassa
+%{python3_sitelib}/cassa/
+%{_libdir}/%{name}/
+%{_datadir}/applications/io.github.mfat.Cassa.desktop
+%{_metainfodir}/io.github.mfat.Cassa.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
+
+%changelog
+* Sun Dec 20 2026 Mehdi <mah.fat@gmail.com> - 0.2.0-1
+- Renamed to Cassa, with a redesigned interface and remote SSH hosts

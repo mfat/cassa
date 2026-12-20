@@ -1,0 +1,188 @@
+# Build every package for a release and publish it.
+#
+# Push a tag made by scripts/bump-version.py (vX.Y.Z): this runs the tests,
+# builds the .deb, .rpm and AppImage for x86_64 and aarch64 and the Arch
+# package from the tag's tarball, and creates the GitHub release with the
+# CHANGELOG notes and all of them attached (plus the PKGBUILD and .SRCINFO,
+# checksum filled, for the AUR). Run it by hand on a branch to build the
+# packages without releasing.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            python3 python3-pytest python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            gir1.2-secret-1 openssh-client xvfb xauth dbus-x11 git \
+            meson ninja-build desktop-file-utils appstream
+      - name: Check the version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' cassa/__init__.py)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || {
+            echo "::error::tag $GITHUB_REF_NAME but cassa/__init__.py says $version"; exit 1; }
+      - name: Tests
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          xvfb-run -a python3 -m pytest -q -p no:cacheprovider
+      - name: Validate desktop file and metainfo
+        run: meson setup _build -Dgtkghostty=disabled && meson test -C _build --print-errorlogs
+
+  deb:
+    needs: test
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends devscripts equivs
+          mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" debian/control
+      - name: Build
+        run: |
+          dpkg-buildpackage -b -us -uc
+          mkdir -p dist && mv ../*.deb dist/
+          lintian dist/*.deb || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.runner }}
+          path: dist/*.deb
+
+  rpm:
+    needs: test
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          dnf -y -q install rpm-build rpmdevtools 'dnf-command(builddep)' git
+          dnf -y -q builddep packaging/fedora/cassa.spec
+      - name: Build
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' cassa/__init__.py)
+          mkdir -p ~/rpmbuild/SOURCES
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # The checkout as Source0 (a tag's GitHub tarball has the same files).
+          git archive --prefix="cassa-$version/" -o ~/rpmbuild/SOURCES/cassa-$version.tar.gz HEAD
+          # Only the libghostty-vt archives (Source1, Source2).
+          spectool -g -s 1 -s 2 -C ~/rpmbuild/SOURCES --define "version $version" packaging/fedora/cassa.spec
+          rpmbuild -bb --define "version $version" packaging/fedora/cassa.spec
+          mkdir -p dist && cp ~/rpmbuild/RPMS/*/cassa-*.rpm dist/
+          rpm -qpR dist/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.runner }}
+          path: dist/*.rpm
+
+  appimage:
+    needs: test
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            python3 python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 \
+            gir1.2-secret-1 gir1.2-glib-2.0 gir1.2-girepository-2.0 gir1.2-freedesktop \
+            meson ninja-build pkgconf gcc libgtk-4-dev gobject-introspection \
+            libgirepository1.0-dev patchelf adwaita-icon-theme hicolor-icon-theme \
+            libglib2.0-bin gdk-pixbuf2.0-bin desktop-file-utils appstream \
+            zsync file curl ca-certificates xvfb xauth
+      - name: Build
+        run: xvfb-run -a packaging/appimage/build-appimage.sh "" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage-${{ matrix.runner }}
+          path: |
+            dist/*.AppImage
+            dist/*.zsync
+
+  arch:
+    needs: test
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from the tag's tarball, as an AUR user would
+        run: |
+          # As root: the builder user can't install packages (no sudo).
+          pacman -Syu --noconfirm --needed git pacman-contrib meson ninja \
+            gobject-introspection desktop-file-utils appstream zig gtk4 \
+            libadwaita python python-gobject libsecret openssh
+          useradd -m builder
+          cp packaging/arch/PKGBUILD /home/builder/ && chown builder /home/builder/PKGBUILD
+          cd /home/builder
+          if [ "${GITHUB_REF_TYPE}" != tag ]; then
+            # Not a release: build the checkout instead of a published tarball.
+            version=$(sed -n 's/^pkgver=//p' PKGBUILD)
+            git -C "$GITHUB_WORKSPACE" config --global --add safe.directory "$GITHUB_WORKSPACE"
+            git -C "$GITHUB_WORKSPACE" archive --prefix="cassa-$version/" \
+              -o "/home/builder/cassa-$version.tar.gz" HEAD
+            chown builder "cassa-$version.tar.gz"
+            sed -i 's#^source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"#source=("${pkgname}-${pkgver}.tar.gz"#' PKGBUILD
+          fi
+          # Pin the tarball's checksum for the AUR copy.
+          su builder -c "updpkgsums"
+          su builder -c "makepkg --noconfirm --cleanbuild"
+          su builder -c "makepkg --printsrcinfo > .SRCINFO"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp *.pkg.tar.zst PKGBUILD .SRCINFO "$GITHUB_WORKSPACE/dist/"
+          mv "$GITHUB_WORKSPACE/dist/.SRCINFO" "$GITHUB_WORKSPACE/dist/SRCINFO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [deb, rpm, appimage, arch]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::no CHANGELOG.md section for $version"; exit 1; }
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Cassa ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md $(find artifacts -type f)

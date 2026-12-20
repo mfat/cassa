@@ -79,6 +79,20 @@ sudo needs a password, the app asks for it once, checks it, and feeds it to
 
 ## Install
 
+Every release on GitHub carries ready-made packages (x86_64 and aarch64):
+
+- **Debian 13 / Ubuntu 25.04 and newer** — `cassa_<version>_amd64.deb`
+  (`sudo apt install ./cassa_*.deb`)
+- **Fedora** — `cassa-<version>-1.<dist>.x86_64.rpm` (`sudo dnf install ./cassa-*.rpm`)
+- **Arch Linux** — the `PKGBUILD` (for the AUR) and a built `.pkg.tar.zst`
+- **Any distribution** — `cassa-<version>-linux-x86_64.AppImage`: make it
+  executable and run it. It carries GTK and libadwaita itself, and updates
+  through AppImageUpdate or Gear Lever.
+- **Flatpak** — see [packaging/flatpak](packaging/flatpak/README.md).
+
+Every package includes the gtkghostty terminal. In all of them Cassa drives
+the docker, podman and ssh installed on your system.
+
 From a checkout, with meson (installs the app-menu entry and icon too):
 
 ```sh
@@ -88,11 +102,23 @@ meson install -C builddir
 
 If libghostty-vt is installed (found through pkg-config), this also builds
 the gtkghostty terminal into `<libdir>/cassa`, with a private copy of
-libghostty-vt. `-Dgtkghostty=disabled` skips it; `-Dbundle_libghostty_vt=false`
-leaves out the copy where the system provides the library.
+libghostty-vt; `packaging/libghostty-vt.py --prefix DIR` installs a prebuilt
+one to point `PKG_CONFIG_PATH` at. `-Dgtkghostty=disabled` skips it (terminal
+tabs then use Vte); `-Dbundle_libghostty_vt=false` leaves out the copy where
+the system provides the library.
 
-As a Flatpak, see [packaging/flatpak](packaging/flatpak/README.md). In the
-Flatpak, docker, podman and ssh are the ones installed on your system.
+## Releasing
+
+1. Add the changes under **Unreleased** in `CHANGELOG.md`.
+2. `scripts/bump-version.py X.Y.Z` — updates the version everywhere and copies
+   the notes into the metainfo, `debian/changelog` and the RPM spec.
+3. Commit, `git tag -a vX.Y.Z -m "Cassa X.Y.Z"`, and push the commit and tag.
+
+The release workflow (`.github/workflows/release.yml`) then runs the tests,
+builds the .deb, .rpm and AppImage for both architectures and the Arch package
+from the tag, and publishes the GitHub release with all of them. The packaging
+files are `debian/`, `packaging/fedora/cassa.spec`, `packaging/arch/PKGBUILD`
+and `packaging/appimage/`.
 
 ## Remote hosts (SSH)
 
