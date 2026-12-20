@@ -116,7 +116,11 @@ the system provides the library.
 
 The release workflow (`.github/workflows/release.yml`) then runs the tests,
 builds the .deb, .rpm and AppImage for both architectures and the Arch package
-from the tag, and publishes the GitHub release with all of them. The packaging
+from the tag, publishes the GitHub release with all of them, and pushes the
+new `PKGBUILD` and `.SRCINFO` to the [AUR package](https://aur.archlinux.org/packages/cassa).
+The AUR push uses the `AUR_SSH_PRIVATE_KEY` repository secret, a key used for
+nothing else whose public half is in the AUR account; without the secret the
+release still happens and the step only warns. The packaging
 files are `debian/`, `packaging/fedora/cassa.spec`, `packaging/arch/PKGBUILD`
 and `packaging/appimage/`.
 

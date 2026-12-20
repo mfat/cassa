@@ -4,8 +4,9 @@
 # builds the .deb, .rpm and AppImage for x86_64 and aarch64 and the Arch
 # package from the tag's tarball, and creates the GitHub release with the
 # CHANGELOG notes and all of them attached (plus the PKGBUILD and .SRCINFO,
-# checksum filled, for the AUR). Run it by hand on a branch to build the
-# packages without releasing.
+# checksum filled), and pushes that PKGBUILD and .SRCINFO to the AUR package
+# when the AUR_SSH_PRIVATE_KEY secret is set. Debug-symbol packages are left
+# out. Run it by hand on a branch to build the packages without releasing.
 name: Release
 
 on:
@@ -60,7 +61,7 @@ jobs:
       - name: Build
         run: |
           dpkg-buildpackage -b -us -uc
-          mkdir -p dist && mv ../*.deb dist/
+          mkdir -p dist && mv ../cassa_*.deb dist/   # not cassa-dbgsym
           lintian dist/*.deb || true
       - uses: actions/upload-artifact@v7
         with:
@@ -91,7 +92,8 @@ jobs:
           # Only the libghostty-vt archives (Source1, Source2).
           spectool -g -s 1 -s 2 -C ~/rpmbuild/SOURCES --define "version $version" packaging/fedora/cassa.spec
           rpmbuild -bb --define "version $version" packaging/fedora/cassa.spec
-          mkdir -p dist && cp ~/rpmbuild/RPMS/*/cassa-*.rpm dist/
+          # Not -debuginfo / -debugsource.
+          mkdir -p dist && cp ~/rpmbuild/RPMS/*/cassa-[0-9]*.rpm dist/
           rpm -qpR dist/*.rpm
       - uses: actions/upload-artifact@v7
         with:
@@ -158,7 +160,7 @@ jobs:
           su builder -c "makepkg --noconfirm --cleanbuild"
           su builder -c "makepkg --printsrcinfo > .SRCINFO"
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp *.pkg.tar.zst PKGBUILD .SRCINFO "$GITHUB_WORKSPACE/dist/"
+          cp cassa-[0-9]*.pkg.tar.zst PKGBUILD .SRCINFO "$GITHUB_WORKSPACE/dist/"   # not cassa-debug
           mv "$GITHUB_WORKSPACE/dist/.SRCINFO" "$GITHUB_WORKSPACE/dist/SRCINFO"
       - uses: actions/upload-artifact@v7
         with:
@@ -191,3 +193,40 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --title "Cassa ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md $(find artifacts -type f)
+
+  aur:
+    # After the release: the AUR copy points at the published tag.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: arch
+          path: arch
+      - name: Push the PKGBUILD and .SRCINFO to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
+            echo "::warning::AUR_SSH_PRIVATE_KEY is not set: the AUR package was not updated"
+            exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          # The AUR's ED25519 host key, as fingerprinted on aur.archlinux.org
+          # (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4).
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone ssh://aur@aur.archlinux.org/cassa.git aur
+          cp arch/PKGBUILD aur/PKGBUILD
+          cp arch/SRCINFO aur/.SRCINFO
+          cd aur
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "The AUR package is already at ${GITHUB_REF_NAME#v}"
+            exit 0
+          fi
+          git -c user.name=mfat -c user.email=mfat@users.noreply.github.com \
+            commit -m "Update to ${GITHUB_REF_NAME#v}"
+          git push origin HEAD:master
