@@ -10,25 +10,42 @@ exactly as it would outside the sandbox. Outside a Flatpak nothing changes.
 from __future__ import annotations
 
 import os
-from typing import List
+from typing import Dict, List, Optional
 
 
 def in_flatpak() -> bool:
     return os.path.exists("/.flatpak-info")
 
 
-def host_argv(argv: List[str], *, terminal: bool = False) -> List[str]:
+def host_argv(argv: List[str], *, terminal: bool = False,
+              env: Optional[Dict[str, str]] = None,
+              watch: bool = True) -> List[str]:
     """``argv`` as it must be spawned to run on the host.
 
     ``--watch-bus`` ends the host process when we go away (a timed-out or
-    stopped command must not linger). Terminals get a ``TERM``, which
-    ``flatpak-spawn`` doesn't forward."""
+    stopped command must not linger); ``watch=False`` leaves it out for a
+    process meant to outlive us. Terminals get a ``TERM``, which
+    ``flatpak-spawn`` doesn't forward. ``env`` is extra environment for the
+    host process: pass the same dict to :func:`host_env` for the local
+    ``subprocess`` call, which covers running outside a Flatpak."""
     if not in_flatpak():
         return list(argv)
-    prefix = ["flatpak-spawn", "--host", "--watch-bus"]
+    prefix = ["flatpak-spawn", "--host"]
+    if watch:
+        prefix.append("--watch-bus")
     if terminal:
         prefix.append(f"--env=TERM={os.environ.get('TERM') or 'xterm-256color'}")
+    prefix += [f"--env={key}={value}" for key, value in (env or {}).items()]
     return prefix + list(argv)
+
+
+def host_env(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, str]]:
+    """The ``env=`` for ``subprocess`` to go with :func:`host_argv`: outside a
+    Flatpak, ours plus ``env``; inside, ``None`` (flatpak-spawn got ``env``
+    as ``--env`` options and the host process starts from the host's)."""
+    if not env or in_flatpak():
+        return None
+    return {**os.environ, **env}
 
 
 def runtime_dir() -> str:

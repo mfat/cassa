@@ -1158,10 +1158,13 @@ class DockerConsolePage(
 
         client = self.ctx.daemon_client()
         if client is None:
-            # docker-console: no daemon to hold SSH passwords; hosts log in
-            # with a key or the agent, and a failed login shows up in the probe.
-            self._ssh_auth_blocked.discard(nickname)
-            return True
+            # Cassa: no sshpilot daemon; the app context logs a password host
+            # in (asking for the password) and passes key/agent hosts.
+            if self.ctx.ensure_ssh_login(nickname, self):
+                self._ssh_auth_blocked.discard(nickname)
+                return True
+            self._ssh_auth_blocked.add(nickname)
+            return False
         try:
             from ....api.capabilities import Capability
             if not client.get_capabilities().supports(

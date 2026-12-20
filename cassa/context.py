@@ -12,6 +12,8 @@ reports itself unavailable.
 from __future__ import annotations
 
 import logging
+import threading
+from gettext import gettext as _
 from typing import Any, Callable, List, Optional
 
 from gi.repository import GLib
@@ -22,6 +24,28 @@ from .settings import Settings
 from .stream import StreamHandle
 
 logger = logging.getLogger(__name__)
+
+
+def _wait(fn: Callable[[], Any]) -> Any:
+    """Run ``fn`` on a worker thread and return its result, spinning a
+    nested main loop meanwhile so the UI keeps drawing."""
+    out: dict = {}
+    loop = GLib.MainLoop()
+
+    def worker() -> None:
+        try:
+            out["value"] = fn()
+        except Exception as exc:  # noqa: BLE001 — reported as a failure
+            out["value"] = None
+            logger.debug("background call failed", exc_info=True)
+            out["error"] = exc
+        GLib.idle_add(lambda: (loop.quit(), False)[1])
+
+    threading.Thread(target=worker, daemon=True).start()
+    loop.run()
+    if "error" in out:
+        raise out["error"]
+    return out.get("value")
 
 
 class _UiFacade:
@@ -121,6 +145,60 @@ class AppContext:
         if not callable(forward):
             raise RuntimeError(f"{nickname!r} is not an SSH host")
         return forward(remote_port, timeout=timeout)
+
+    # -- SSH password login -------------------------------------------------
+    def ensure_ssh_login(self, nickname: str, widget: Any = None) -> bool:
+        """Make sure a password host's shared connection is up, asking for
+        the password (or taking the remembered one) when it isn't. True for
+        a key/agent host. GTK thread only: it may show a dialog, and waits
+        for ssh in a nested main loop so the window stays responsive."""
+        conn = self._registry.get(nickname)
+        spec = getattr(conn, "spec", None)
+        transport = getattr(conn, "transport", None)
+        if spec is None or not spec.password_auth or transport is None:
+            return True
+        try:
+            if _wait(transport.connected):
+                return True
+        except Exception:  # noqa: BLE001 — treat as not connected
+            pass
+
+        from . import keyring
+        from .compat import show_ssh_password_dialog
+
+        password = keyring.lookup(spec.host, spec.user, spec.port)
+        from_keyring = password is not None
+        error: Optional[str] = None
+        for _attempt in range(3):
+            remember = {"yes": False}
+            if password is None:
+                password = show_ssh_password_dialog(
+                    from_widget=widget,
+                    heading=_("SSH password for “{name}”").format(name=nickname),
+                    body=_("Log in to {dest} to manage its containers.").format(
+                        dest=spec.destination),
+                    error=error,
+                    allow_store=keyring.available(),
+                    on_store=lambda _pw: remember.update(yes=True),
+                )
+                if not password:
+                    return False
+            try:
+                problem = _wait(lambda pw=password: transport.login(pw))
+            except Exception as exc:  # noqa: BLE001 — a failed attempt
+                problem = str(exc) or type(exc).__name__
+            if problem is None:
+                if remember["yes"]:
+                    keyring.store(spec.host, spec.user, spec.port, password)
+                return True
+            logger.info("SSH login to %s failed: %s", nickname, problem)
+            if from_keyring:
+                # The remembered password no longer works: forget it.
+                keyring.forget(spec.host, spec.user, spec.port)
+                from_keyring = False
+            error = _("Login failed: {reason}").format(reason=problem)
+            password = None
+        return False
 
     @property
     def registry(self) -> ConnectionRegistry:

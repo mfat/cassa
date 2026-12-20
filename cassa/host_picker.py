@@ -14,9 +14,10 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from .connections import LOCAL_NICKNAME, HostSpec  # noqa: E402
+from .connections import (  # noqa: E402
+    AUTH_KEY, AUTH_PASSWORD, LOCAL_NICKNAME, HostSpec)
 
 
 def _registry(window: Any) -> Any:
@@ -174,13 +175,16 @@ class HostDialog(Adw.Dialog):
         header.pack_end(self._save_btn)
 
         group = Adw.PreferencesGroup(
-            description=_("The host must accept your SSH key or agent, and "
-                          "have docker or podman installed."))
+            description=_("The host needs docker or podman installed."))
         self._name = Adw.EntryRow(title=_("Name"))
         self._host = Adw.EntryRow(title=_("Address"))
         self._user = Adw.EntryRow(title=_("User (optional)"))
         self._port = Adw.EntryRow(title=_("Port"))
         self._port.set_input_purpose(Gtk.InputPurpose.DIGITS)
+        self._auth = Adw.ComboRow(title=_("Log in with"))
+        self._auth.set_model(Gtk.StringList.new(
+            [_("SSH key or agent"), _("Password")]))
+        self._auth.connect("notify::selected", lambda *_a: self._auth_changed())
         self._key = Adw.EntryRow(title=_("Key file (optional)"))
         browse = Gtk.Button(icon_name="folder-open-symbolic",
                             tooltip_text=_("Choose a key file"))
@@ -188,10 +192,18 @@ class HostDialog(Adw.Dialog):
         browse.set_valign(Gtk.Align.CENTER)
         browse.connect("clicked", self._browse_key)
         self._key.add_suffix(browse)
-        for row in (self._name, self._host, self._user, self._port, self._key):
+        for row in (self._name, self._host, self._user, self._port):
             row.connect("changed", lambda *_a: self._validate())
             row.connect("entry-activated", lambda *_a: self._save())
             group.add(row)
+        group.add(self._auth)
+        self._key.connect("changed", lambda *_a: self._validate())
+        self._key.connect("entry-activated", lambda *_a: self._save())
+        group.add(self._key)
+        self._auth_note = Gtk.Label(xalign=0, wrap=True)
+        self._auth_note.add_css_class("dim-label")
+        self._auth_note.add_css_class("caption")
+        self._auth_note.set_margin_top(8)
 
         self._error = Gtk.Label(xalign=0, wrap=True, visible=False)
         self._error.add_css_class("error")
@@ -201,6 +213,7 @@ class HostDialog(Adw.Dialog):
                        margin_top=12, margin_bottom=18,
                        margin_start=18, margin_end=18)
         body.append(group)
+        body.append(self._auth_note)
         body.append(self._error)
 
         view = Adw.ToolbarView()
@@ -214,9 +227,10 @@ class HostDialog(Adw.Dialog):
             self._user.set_text(editing.user)
             self._key.set_text(editing.key_file)
             self._port.set_text(str(editing.port))
+            self._auth.set_selected(1 if editing.password_auth else 0)
         else:
             self._port.set_text("22")
-        self._validate()
+        self._auth_changed()
 
     # -- form -------------------------------------------------------------
     def _spec(self) -> "tuple[Optional[HostSpec], Optional[str]]":
@@ -235,8 +249,20 @@ class HostDialog(Adw.Dialog):
             return None, _("The address and user can't contain spaces.")
         if not port_text.isdigit() or not 0 < int(port_text) < 65536:
             return None, _("The port must be a number from 1 to 65535.")
+        password = self._auth.get_selected() == 1
         return HostSpec(name, host, user, int(port_text),
-                        self._key.get_text().strip()), None
+                        "" if password else self._key.get_text().strip(),
+                        AUTH_PASSWORD if password else AUTH_KEY), None
+
+    def _auth_changed(self) -> None:
+        password = self._auth.get_selected() == 1
+        self._key.set_visible(not password)
+        self._auth_note.set_label(
+            _("Cassa asks for the password when it connects, and can remember "
+              "it in your keyring.") if password else
+            _("The host must accept your SSH key or agent without a password "
+              "prompt."))
+        self._validate()
 
     def _validate(self) -> Optional[HostSpec]:
         spec, problem = self._spec()
@@ -295,12 +321,19 @@ def show_host_dialog(window: Any, *, editing: Optional[HostSpec] = None) -> None
         if page is None:
             return None
         page._connections = page._list_hosts()
-        if editing is None:
-            page._on_host_picked(conn)          # connect to the new host
-        elif page._selected_nick == old_name:
-            # The open host changed: reload it under its (maybe new) name.
-            page._selected_nick = conn.nickname
-            page._on_host_changed()
+
+        def switch() -> bool:
+            # After the form has closed: a password host asks for its
+            # password now, and that prompt shouldn't sit on top of the form.
+            if editing is None:
+                page._on_host_picked(conn)          # connect to the new host
+            elif page._selected_nick == old_name:
+                # The open host changed: reload it under its (maybe new) name.
+                page._selected_nick = conn.nickname
+                page._on_host_changed()
+            return False
+
+        GLib.idle_add(switch)
         return None
 
     HostDialog(editing=editing, check_name=check_name,

@@ -78,13 +78,19 @@ def show_ssh_password_dialog(
     display_name: str = "",
     heading: Optional[str] = None,
     body: Optional[str] = None,
+    error: Optional[str] = None,
+    allow_store: Optional[bool] = None,
+    store_label: Optional[str] = None,
+    on_store: Optional[Any] = None,
     **_ignored: Any,
 ) -> Optional[str]:
     """Ask for a password and block until the dialog is dismissed.
 
     Returns the password, or ``None`` when cancelled. Runs a nested main
-    loop, so it must be called on the GTK main thread. Storing the password
-    (sshpilot's ``allow_store`` / ``on_store``) is not offered here.
+    loop, so it must be called on the GTK main thread. With ``allow_store``
+    a "Remember password" check is offered; when it is ticked, ``on_store``
+    is called with the password (sshpilot's contract). ``error`` is shown
+    under the entry (e.g. why the last attempt failed).
     """
     from gi.repository import Adw, GLib, Gtk
 
@@ -103,9 +109,19 @@ def show_ssh_password_dialog(
     dialog.set_default_response("ok")
     dialog.set_close_response("cancel")
 
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     entry = Gtk.PasswordEntry(show_peek_icon=True, activates_default=True)
     entry.set_property("placeholder-text", _("Password"))
-    dialog.set_extra_child(entry)
+    box.append(entry)
+    if error:
+        problem = Gtk.Label(label=error, xalign=0, wrap=True)
+        problem.add_css_class("error")
+        box.append(problem)
+    remember = None
+    if allow_store and on_store is not None:
+        remember = Gtk.CheckButton(label=store_label or _("Remember password"))
+        box.append(remember)
+    dialog.set_extra_child(box)
 
     result: dict = {"password": None}
     loop = GLib.MainLoop()
@@ -120,4 +136,7 @@ def show_ssh_password_dialog(
     dialog.present(parent)
     entry.grab_focus()
     loop.run()
-    return result["password"]
+    password = result["password"]
+    if password and remember is not None and remember.get_active():
+        on_store(password)
+    return password

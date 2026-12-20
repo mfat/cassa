@@ -2,7 +2,9 @@
 
 Always holds the ``local`` connection (:class:`LocalTransport`), plus the SSH
 hosts the user added (:class:`SSHTransport`). Added hosts are saved in the
-settings under ``hosts`` as a list of ``{name, host, user, port, key_file}``.
+settings under ``hosts`` as a list of ``{name, host, user, port, key_file,
+auth}``; ``auth`` is ``"key"`` (key or agent) or ``"password"``. Passwords
+are never saved there (see :mod:`cassa.keyring`).
 
 The UI reads ``.nickname`` (identifier, also the settings key), ``.protocol``
 (``"ssh"`` hosts are listed after Local) and ``.display_name``.
@@ -19,6 +21,8 @@ from .transport.ssh import SSHTransport
 
 LOCAL_NICKNAME = "local"
 _HOSTS_KEY = "hosts"
+AUTH_KEY = "key"
+AUTH_PASSWORD = "password"
 
 
 @dataclass
@@ -30,10 +34,16 @@ class HostSpec:
     user: str = ""
     port: int = 22
     key_file: str = ""
+    auth: str = AUTH_KEY
 
     def to_dict(self) -> Dict[str, Any]:
         return {"name": self.name, "host": self.host, "user": self.user,
-                "port": int(self.port), "key_file": self.key_file}
+                "port": int(self.port), "key_file": self.key_file,
+                "auth": self.auth}
+
+    @property
+    def password_auth(self) -> bool:
+        return self.auth == AUTH_PASSWORD
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> Optional["HostSpec"]:
@@ -42,9 +52,11 @@ class HostSpec:
             host = str(data.get("host") or "").strip()
             if not name or not host:
                 return None
+            auth = data.get("auth")
             return cls(name, host, str(data.get("user") or ""),
                        int(data.get("port") or 22),
-                       str(data.get("key_file") or ""))
+                       str(data.get("key_file") or ""),
+                       AUTH_PASSWORD if auth == AUTH_PASSWORD else AUTH_KEY)
         except (AttributeError, TypeError, ValueError):
             return None
 
@@ -72,9 +84,16 @@ class Connection:
         return "Local" if self.kind == "local" else self.nickname
 
 
+def _forget_password(spec: HostSpec) -> None:
+    from . import keyring
+
+    keyring.forget(spec.host, spec.user, spec.port)
+
+
 def _ssh_connection(spec: HostSpec) -> Connection:
     transport = SSHTransport(spec.host, user=spec.user, port=spec.port,
-                             key_file=spec.key_file)
+                             key_file=spec.key_file,
+                             password_auth=spec.password_auth)
     return Connection(spec.name, transport, kind="ssh", protocol="ssh",
                       spec=spec)
 
@@ -120,6 +139,11 @@ class ConnectionRegistry:
         conn = _ssh_connection(spec)
         items = list(self._by_nick.items())
         if replacing in self._by_nick:
+            old = self._by_nick[replacing].spec
+            if old is not None and old.password_auth and (
+                    not spec.password_auth
+                    or (old.host, old.user, old.port) != (spec.host, spec.user, spec.port)):
+                _forget_password(old)
             self._close(replacing)
             items = [(spec.name, conn) if nick == replacing else (nick, c)
                      for nick, c in items]
@@ -134,6 +158,8 @@ class ConnectionRegistry:
         if conn is None or conn.kind != "ssh":
             return False
         self._close(nickname)
+        if conn.spec is not None and conn.spec.password_auth:
+            _forget_password(conn.spec)
         del self._by_nick[nickname]
         self._persist()
         return True

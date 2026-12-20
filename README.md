@@ -97,22 +97,29 @@ Flatpak, docker, podman and ssh are the ones installed on your system.
 ## Remote hosts (SSH)
 
 Open the host menu (top left, where it says **Local**) and choose
-**Add host…**. Give it a name, the address, and optionally a user, port and
-key file, then press **Connect**. The host is saved and appears in the menu
-next to Local, with buttons to edit or remove it. The app opens on whichever
-host you used last.
+**Add host…**. Give it a name, the address, and optionally a user and port,
+choose how to **log in**, then press **Connect**. The host is saved and
+appears in the menu next to Local, with buttons to edit or remove it. The
+app opens on whichever host you used last.
 
-Requirements for a remote host:
+Two ways to log in:
 
-- It accepts your SSH **key or agent** without asking for a password. (A
-  password or passphrase can still be typed in terminal tabs, but the lists
-  and actions run in the background and can't prompt.)
-- `docker` or `podman` is installed there. If your user isn't in the
-  `docker` group, turn on sudo in the host menu as you would locally.
+- **SSH key or agent** — the host accepts your key (optionally a specific
+  key file) without asking for a password.
+- **Password** — Cassa asks for the password when it connects. Tick
+  **Remember password** to keep it in your system keyring; a remembered
+  password that stops working is forgotten and you are asked again. If the
+  connection drops, **Refresh** logs in again.
+
+The host needs `docker` or `podman` installed. If your user isn't in the
+`docker` group there, turn on sudo in the host menu as you would locally.
 
 The app uses your system `ssh` and keeps one shared connection per host, so
-refreshes stay fast. A host's key is remembered the first time you connect; a
-key that later changes is refused. Opening a container's web port on a remote
+refreshes stay fast; with a password host that connection is the only one
+that logs in, and Cassa closes it when it quits. The password reaches `ssh`
+through a private one-time pipe (never a command line or environment
+variable). A host's key is remembered the first time you connect; a key
+that later changes is refused. Opening a container's web port on a remote
 host goes through an SSH port forward.
 
 ## License
