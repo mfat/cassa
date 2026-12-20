@@ -1,48 +1,173 @@
-"""SSH transport — placeholder for remote-host support (not implemented in v1).
+"""SSH transport — runs docker/podman on a remote host through the ``ssh`` client.
 
-The app is built local-first, but the transport seam is designed so remote hosts
-drop in here without touching the UI or :class:`docker_console.client.DockerClient`.
-A real implementation would:
+Captured and streamed commands run non-interactively (``BatchMode``), so the
+host must accept a key or the SSH agent; a password prompt would hang. All of
+them share one connection per host (``ControlMaster``), which keeps the
+frequent refreshes cheap. Interactive commands open ``ssh -t`` in a terminal
+tab, where a password or passphrase can still be typed.
 
-* ``run(command)``  → ``subprocess.run(["ssh", "-F", <config>, <host>, command])``
-  (capture stdout/stderr/exit code into a ``CommandResult``), reusing the user's
-  ``~/.ssh/config`` for auth/ProxyJump.
-* ``stream(command, …)`` → the same ``ssh`` argv through
-  :func:`docker_console.stream.spawn_stream`.
-* ``spawn_terminal(window, command)`` → open a Vte tab running
-  ``ssh -t -F <config> <host> command`` (a PTY for ``docker exec -it`` etc.).
-* ``acquire_multiplex`` / ``release_multiplex`` → add
-  ``-o ControlMaster=auto -o ControlPath=… -o ControlPersist=…`` so the chatty
-  polling reuses one connection.
-
-Until then, constructing one raises so the gap is obvious.
+A new host key is accepted and remembered on first use
+(``StrictHostKeyChecking=accept-new``); a *changed* key is still refused.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional
+import atexit
+import os
+import socket
+import subprocess
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 from ..result import CommandResult
+from ..stream import StreamHandle, spawn_stream
 from .base import Transport
+
+
+def _control_dir() -> str:
+    base = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
+        os.path.expanduser("~"), ".cache")
+    path = os.path.join(base, "docker-console")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _port_open(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+            return True
+    except OSError:
+        return False
 
 
 class SSHTransport(Transport):
     location = "Remote host (SSH)"
 
-    def __init__(self, host: str, *, ssh_config: Optional[str] = None) -> None:
-        raise NotImplementedError(
-            "Remote (SSH) hosts are not implemented yet — docker-console is "
-            "local-first. See docker_console/transport/ssh.py for the plan."
-        )
+    def __init__(self, host: str, *, user: str = "", port: int = 22,
+                 key_file: str = "") -> None:
+        if not host:
+            raise ValueError("an SSH host address is required")
+        self.host = host
+        self.user = user
+        self.port = int(port or 22)
+        self.key_file = key_file
+        self._forwards: Dict[int, tuple] = {}  # remote port -> (local, Popen)
+        self._lock = threading.Lock()
+        atexit.register(self.close)
 
+    # -- argv -------------------------------------------------------------
+    def _base_argv(self, *, batch: bool, shared: bool = True) -> List[str]:
+        if shared:
+            argv = [
+                "ssh",
+                "-o", "ControlMaster=auto",
+                "-o", f"ControlPath={os.path.join(_control_dir(), 'cm-%C')}",
+                "-o", "ControlPersist=60",
+            ]
+        else:
+            argv = ["ssh", "-o", "ControlMaster=no", "-o", "ControlPath=none"]
+        argv += [
+            "-o", "ConnectTimeout=10",
+            "-o", "ServerAliveInterval=15",
+            "-o", "StrictHostKeyChecking=accept-new",
+        ]
+        if batch:
+            argv += ["-o", "BatchMode=yes"]
+        if self.port != 22:
+            argv += ["-p", str(self.port)]
+        if self.user:
+            argv += ["-l", self.user]
+        if self.key_file:
+            argv += ["-i", os.path.expanduser(self.key_file)]
+        return argv
+
+    def command_argv(self, command: str, *, batch: bool = True,
+                     tty: bool = False) -> List[str]:
+        argv = self._base_argv(batch=batch)
+        if tty:
+            # LogLevel=ERROR drops "Shared connection to … closed." at exit.
+            argv += ["-t", "-o", "LogLevel=ERROR"]
+        return argv + ["--", self.host, command]
+
+    # -- Transport --------------------------------------------------------
     def run(self, command: str, *, timeout: float = 30,
-            input: Optional[str] = None) -> CommandResult:  # pragma: no cover
-        raise NotImplementedError
+            input: Optional[str] = None) -> CommandResult:
+        try:
+            proc = subprocess.run(
+                self.command_argv(command), input=input,
+                stdin=None if input is not None else subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=timeout, check=False,
+            )
+            return CommandResult(proc.returncode, proc.stdout, proc.stderr)
+        except subprocess.TimeoutExpired:
+            return CommandResult(-1, "", "Command timed out")
+        except OSError as exc:
+            return CommandResult(-1, "", str(exc))
 
-    def stream(self, command: str, **_kw: Any):  # pragma: no cover
-        raise NotImplementedError
+    def stream(self, command: str, *,
+               on_line: Callable[[str], None],
+               on_done: Optional[Callable[[int], None]] = None,
+               input: Optional[str] = None,
+               dispatch: Callable[..., None]) -> StreamHandle:
+        return spawn_stream(self.command_argv(command), on_line=on_line,
+                            on_done=on_done, input=input, dispatch=dispatch)
 
     def spawn_terminal(self, window: Any, command: str,
-                       title: Optional[str] = None,
-                       **_kw: Any) -> bool:  # pragma: no cover
-        raise NotImplementedError
+                       title: Optional[str] = None, *,
+                       pty_prompt: Optional[str] = None,
+                       pty_response: Optional[str] = None) -> bool:
+        from ..terminal import open_local_terminal  # lazy: pulls in Vte
+        return open_local_terminal(
+            window, self.command_argv(command, batch=False, tty=True),
+            title=title, pty_prompt=pty_prompt, pty_response=pty_response)
+
+    # -- port forwards ----------------------------------------------------
+    def forward(self, remote_port: int, *, timeout: float = 15) -> int:
+        """A local port forwarded to ``localhost:remote_port`` on the host,
+        reused while its ``ssh`` process lives. Blocking; raises
+        ``RuntimeError`` if the forward does not come up."""
+        remote_port = int(remote_port)
+        with self._lock:
+            known = self._forwards.get(remote_port)
+            if known and known[1].poll() is None:
+                return known[0]
+            local = _free_port()
+            # Its own connection: as a shared master, ssh would fork into the
+            # background (ControlPersist) and the process here would exit.
+            argv = self._base_argv(batch=True, shared=False) + [
+                "-N", "-o", "ExitOnForwardFailure=yes",
+                "-L", f"127.0.0.1:{local}:localhost:{remote_port}",
+                "--", self.host,
+            ]
+            try:
+                proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.PIPE, text=True)
+            except OSError as exc:
+                raise RuntimeError(str(exc)) from exc
+            self._forwards[remote_port] = (local, proc)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                err = (proc.stderr.read() if proc.stderr else "").strip()
+                raise RuntimeError(err or "ssh exited")
+            if _port_open(local):
+                return local
+            time.sleep(0.2)
+        proc.terminate()
+        raise RuntimeError("timed out waiting for the forward")
+
+    def close(self) -> None:
+        """Stop this host's port forwards."""
+        with self._lock:
+            forwards, self._forwards = list(self._forwards.values()), {}
+        for _local, proc in forwards:
+            if proc.poll() is None:
+                proc.terminate()

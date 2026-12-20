@@ -80,3 +80,26 @@ def test_local_run_passes_stdin():
 
     res = LocalTransport().run("cat", input="pw\n")
     assert (res.exit_code, res.stdout) == (0, "pw\n")
+
+
+def test_ssh_argv_shares_a_connection_and_never_prompts():
+    from docker_console.transport.ssh import SSHTransport
+
+    t = SSHTransport("web.example", user="deploy", port=2222, key_file="/k")
+    argv = t.command_argv("docker ps")
+    assert argv[0] == "ssh" and argv[-3:] == ["--", "web.example", "docker ps"]
+    joined = " ".join(argv)
+    for opt in ("ControlMaster=auto", "BatchMode=yes",
+                "StrictHostKeyChecking=accept-new", "-p 2222", "-l deploy",
+                "-i /k"):
+        assert opt in joined
+    # Terminals get a TTY and may prompt (password / passphrase).
+    tty = " ".join(t.command_argv("sh", batch=False, tty=True))
+    assert "-t" in tty.split() and "BatchMode" not in tty
+
+
+def test_ssh_defaults_omit_port_and_user():
+    from docker_console.transport.ssh import SSHTransport
+
+    argv = SSHTransport("h").command_argv("true")
+    assert "-p" not in argv and "-l" not in argv and "-i" not in argv

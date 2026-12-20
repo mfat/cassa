@@ -4,7 +4,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Docker Console</name>
-  <summary>Local-first Docker/Podman manager</summary>
+  <summary>Manage Docker and Podman, locally or over SSH</summary>
   <description>
     <p>
       Docker Console is a native GTK4/Adwaita manager for the Docker or Podman

@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gio, Gtk, Adw  # noqa: E402
 
-from .connections import LOCAL_NICKNAME, ConnectionRegistry
+from .connections import ConnectionRegistry
 from .context import AppContext
 from .page import DockerConsolePage
 from .settings import Settings
@@ -25,8 +25,8 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         self.set_title("Docker Console")
         self.set_default_size(1000, 680)
 
-        self._registry = registry or ConnectionRegistry()
         self._settings = settings or Settings()
+        self._registry = registry or ConnectionRegistry(self._settings)
         self.ctx = AppContext(self._registry, self._settings, window=self)
 
         self._tab_view = Adw.TabView()
@@ -48,7 +48,9 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         # Don't close the main page tab via the terminal-tab close machinery.
         self._tab_view.connect("close-page", self._on_close_page)
 
-        page = DockerConsolePage(self.ctx, initial_host=LOCAL_NICKNAME)
+        # Opens on the host used last time (Local the first time).
+        page = DockerConsolePage(self.ctx, initial_host=None)
+        self.page = page
         self._page_tab = self._tab_view.append(page)
         self._page_tab.set_title("Docker Console")
         self._page_tab.set_icon(Gio.ThemedIcon.new("brand-docker-symbolic"))

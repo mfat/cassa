@@ -5,8 +5,8 @@ captured, streamed and terminal commands (local and per connection),
 ``settings``, ``list_connections``, ``run_on_ui_thread`` and ``ui.notify``. This
 object reproduces the part of that surface the page uses, backed by the
 connection registry + transports and the app window — so ``page.py`` and the
-tab mixins run (nearly) unchanged. The sshpilot-only pieces (daemon client,
-SSH port forwards) report themselves unavailable.
+tab mixins run (nearly) unchanged. sshpilot's daemon (stored SSH passwords)
+reports itself unavailable.
 """
 
 from __future__ import annotations
@@ -109,14 +109,22 @@ class AppContext:
 
     # -- sshpilot-only services -------------------------------------------
     def daemon_client(self) -> None:
-        """sshpilot's daemon (stored SSH passwords) doesn't exist here."""
+        """sshpilot's daemon (stored SSH passwords) doesn't exist here: SSH
+        hosts log in with a key or the agent."""
         return None
 
     def ensure_local_forward(self, nickname: str, remote_port: int, *,
                              timeout: float = 15) -> int:
-        """Forward a remote host's port locally — needs the SSH transport."""
-        raise RuntimeError("Port forwarding needs a remote (SSH) host, "
-                           "which is not supported yet")
+        """A local port forwarded to ``remote_port`` on an SSH host.
+        Blocking; raises ``RuntimeError`` on failure."""
+        forward = getattr(self._registry.transport_for(nickname), "forward", None)
+        if not callable(forward):
+            raise RuntimeError(f"{nickname!r} is not an SSH host")
+        return forward(remote_port, timeout=timeout)
+
+    @property
+    def registry(self) -> ConnectionRegistry:
+        return self._registry
 
     # -- connections ------------------------------------------------------
     def list_connections(self) -> List[Any]:

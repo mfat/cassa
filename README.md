@@ -1,12 +1,12 @@
 # Docker Console
 
-A **local-first** Docker/Podman manager for the GNOME desktop — GTK4 + libadwaita.
+A Docker/Podman manager for the GNOME desktop — GTK4 + libadwaita.
 Point it at the Docker (or Podman) daemon on your machine and manage containers,
 images, volumes, networks, and Compose projects from a clean native UI.
 
 > Extracted from the Docker Console feature originally built inside
-> [sshpilot](https://github.com/mfat/sshpilot). Built so **remote (SSH) hosts** can
-> be added later without touching the UI — see *Adding remote hosts* below.
+> [sshpilot](https://github.com/mfat/sshpilot). Also manages **remote hosts over
+> SSH** — see *Remote hosts* below.
 
 ![Docker Console — Containers](screenshots/containers.png)
 
@@ -70,15 +70,26 @@ If your user isn't in the `docker` group, turn on **sudo** in the host menu. If
 sudo needs a password, the app asks for it once, checks it, and feeds it to
 `sudo` itself (never on a command line).
 
-## Adding remote hosts (planned)
+## Remote hosts (SSH)
 
-The app talks to docker through a small **transport** seam
-(`docker_console/transport/`). `LocalTransport` runs commands on this machine; a
-future `SSHTransport` will run the *same* command strings on a remote host
-(`ssh -F <config> <host> <cmd>` for captured calls, an `ssh -t` PTY in a Vte tab for
-interactive ones, and `-o ControlMaster=…` for connection reuse). The UI and the
-docker client are already transport-agnostic, so remote support is additive — see
-`docker_console/transport/ssh.py`.
+Open the host menu (top left, where it says **Local**) and choose
+**Add host…**. Give it a name, the address, and optionally a user, port and
+key file, then press **Connect**. The host is saved and appears in the menu
+next to Local, with buttons to edit or remove it. The app opens on whichever
+host you used last.
+
+Requirements for a remote host:
+
+- It accepts your SSH **key or agent** without asking for a password. (A
+  password or passphrase can still be typed in terminal tabs, but the lists
+  and actions run in the background and can't prompt.)
+- `docker` or `podman` is installed there. If your user isn't in the
+  `docker` group, turn on sudo in the host menu as you would locally.
+
+The app uses your system `ssh` and keeps one shared connection per host, so
+refreshes stay fast. A host's key is remembered the first time you connect; a
+key that later changes is refused. Opening a container's web port on a remote
+host goes through an SSH port forward.
 
 ## License
 

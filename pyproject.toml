@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "docker-console"
 version = "0.1.0"
-description = "Local-first Docker/Podman manager (GTK4/Adwaita)"
+description = "Docker/Podman manager for local and SSH hosts (GTK4/Adwaita)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "GPL-3.0-or-later" }

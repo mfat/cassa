@@ -1,3 +1,3 @@
-"""Docker Console — a local-first Docker/Podman manager (GTK4/Adwaita)."""
+"""Docker Console — a Docker/Podman manager for local and SSH hosts (GTK4/Adwaita)."""
 
 __version__ = "0.1.0"
