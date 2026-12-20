@@ -56,5 +56,6 @@ def test_bump_script_runs_on_a_copy(tmp_path):
     assert (copy / "debian/changelog").read_text().startswith("cassa (9.8.7)")
     assert '<release version="9.8.7" date="2030-01-02">' in (
         copy / "data/io.github.mfat.Cassa.metainfo.xml").read_text()
+    assert "sha256sums=('SKIP'" in (copy / "packaging/arch/PKGBUILD").read_text()
     deb_lines = (copy / "debian/changelog").read_text().splitlines()
     assert all(len(line) <= 80 for line in deb_lines[:12])

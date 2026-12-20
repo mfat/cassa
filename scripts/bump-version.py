@@ -83,6 +83,8 @@ def main() -> None:
          rf"\g<1>{version}\g<2>")
     _sub("packaging/arch/PKGBUILD", r"^pkgver=.*$", f"pkgver={version}")
     _sub("packaging/arch/PKGBUILD", r"^pkgrel=.*$", "pkgrel=1")
+    # The new tag's tarball has no checksum yet: the release workflow pins it.
+    _sub("packaging/arch/PKGBUILD", r"^(sha256sums=\()'[^']*'", r"\g<1>'SKIP'")
     _sub("packaging/flatpak/README.md", r"(tag: v)\d+\.\d+\.\d+", rf"\g<1>{version}")
 
     items = "\n".join(f"          <li>{html.escape(n)}</li>" for n in notes)
