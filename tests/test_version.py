@@ -33,11 +33,13 @@ def test_versions_agree():
 
 
 def test_bump_script_runs_on_a_copy(tmp_path):
-    files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"],
-                           cwd=ROOT, capture_output=True, text=True, check=True)
-    for name in files.stdout.splitlines():
-        if name.startswith("subprojects/") or not (ROOT / name).is_file():
-            continue
+    # Only the files the script touches (no git needed: CI checkouts may
+    # have no .git).
+    for name in ("scripts/bump-version.py", "CHANGELOG.md", "meson.build",
+                 "pyproject.toml", "cassa/__init__.py",
+                 "packaging/fedora/cassa.spec", "packaging/arch/PKGBUILD",
+                 "packaging/flatpak/README.md", "debian/changelog",
+                 "data/io.github.mfat.Cassa.metainfo.xml"):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / name).read_bytes())

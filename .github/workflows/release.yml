@@ -21,14 +21,15 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:trixie
     steps:
-      - uses: actions/checkout@v4
+      # Before the checkout: with git present it makes a real clone.
       - name: Install test dependencies
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             python3 python3-pytest python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
-            gir1.2-secret-1 openssh-client xvfb xauth dbus-x11 git \
+            gir1.2-secret-1 openssh-client xvfb xauth dbus-x11 git ca-certificates \
             meson ninja-build desktop-file-utils appstream
+      - uses: actions/checkout@v5
       - name: Check the version matches the tag
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -50,7 +51,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: debian:trixie
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build dependencies
         run: |
           apt-get update -qq
@@ -74,11 +75,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: fedora:latest
     steps:
-      - uses: actions/checkout@v4
+      # git before the checkout, so it is a clone (git archive below).
+      - name: Build tools
+        run: dnf -y -q install rpm-build rpmdevtools 'dnf-command(builddep)' git
+      - uses: actions/checkout@v5
       - name: Build dependencies
-        run: |
-          dnf -y -q install rpm-build rpmdevtools 'dnf-command(builddep)' git
-          dnf -y -q builddep packaging/fedora/cassa.spec
+        run: dnf -y -q builddep packaging/fedora/cassa.spec
       - name: Build
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' cassa/__init__.py)
@@ -104,7 +106,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: debian:trixie
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build dependencies
         run: |
           apt-get update -qq
@@ -129,13 +131,16 @@ jobs:
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v4
-      - name: Build from the tag's tarball, as an AUR user would
+      # As root, before the checkout (so it is a clone): the builder user
+      # can't install packages (no sudo).
+      - name: Build dependencies
         run: |
-          # As root: the builder user can't install packages (no sudo).
           pacman -Syu --noconfirm --needed git pacman-contrib meson ninja \
             gobject-introspection desktop-file-utils appstream zig gtk4 \
             libadwaita python python-gobject libsecret openssh
+      - uses: actions/checkout@v5
+      - name: Build from the tag's tarball, as an AUR user would
+        run: |
           useradd -m builder
           cp packaging/arch/PKGBUILD /home/builder/ && chown builder /home/builder/PKGBUILD
           cd /home/builder
@@ -167,7 +172,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
