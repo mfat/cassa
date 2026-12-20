@@ -1,0 +1,4 @@
+"""Written by meson at install time; absent in a source checkout."""
+
+#: Where the private gtkghostty widget was installed ("" when not built).
+GTKGHOSTTY_LIBDIR = "@GTKGHOSTTY_LIBDIR@"

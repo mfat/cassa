@@ -8,3 +8,10 @@ dist/
 .venv/
 venv/
 *.gresource
+# meson / flatpak-builder output
+builddir/
+_build/
+packaging/flatpak/build/
+packaging/flatpak/.flatpak-builder/
+packaging/flatpak/repo/
+subprojects/.wraplock

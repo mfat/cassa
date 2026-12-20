@@ -8,19 +8,62 @@
   <description>
     <p>
       Cassa is a native GTK4/Adwaita manager for Docker or Podman, on your
-      machine or on remote hosts over SSH. Manage containers, images, volumes, networks and
-      Compose projects: start/stop/restart, inspect, create containers, follow
-      logs, open an interactive shell, watch live stats, and prune unused data.
+      machine or on remote hosts over SSH.
+    </p>
+    <ul>
+      <li>Containers grouped by Compose stack, with health, ports, CPU and memory at a glance</li>
+      <li>Start, stop, restart, pause or remove containers, alone or several at once</li>
+      <li>Logs for a container or a whole stack, with search and follow</li>
+      <li>Open a shell in a container in a built-in terminal</li>
+      <li>Bring Compose stacks up or down and edit their files</li>
+      <li>Images with update checks, volumes with a file browser, and networks</li>
+      <li>Add remote hosts reached over SSH with your existing keys</li>
+    </ul>
+    <p>
+      Cassa runs the docker or podman command-line tool you already have
+      installed, so it works with the same daemon and settings.
     </p>
   </description>
   <launchable type="desktop-id">io.github.mfat.Cassa.desktop</launchable>
+  <provides>
+    <binary>cassa</binary>
+  </provides>
   <url type="homepage">https://github.com/mfat/cassa</url>
   <url type="bugtracker">https://github.com/mfat/cassa/issues</url>
+  <url type="vcs-browser">https://github.com/mfat/cassa</url>
   <developer id="io.github.mfat">
     <name>Mehdi</name>
   </developer>
+  <branding>
+    <color type="primary" scheme_preference="light">#a8d1ff</color>
+    <color type="primary" scheme_preference="dark">#1d3e66</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Containers grouped by stack</caption>
+      <image>https://raw.githubusercontent.com/mfat/cassa/main/screenshots/containers.png</image>
+    </screenshot>
+  </screenshots>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-20">
+      <description>
+        <p>Renamed to Cassa, with a redesigned interface and remote hosts.</p>
+        <ul>
+          <li>Containers in a table grouped by Compose stack, with a side panel for details, logs and stats</li>
+          <li>Logs for whole stacks, image update checks, Compose file editing and a volume file browser</li>
+          <li>Add SSH hosts from the host menu and manage their containers</li>
+          <li>Toolbox and Distrobox containers are recognised</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-06-23">
       <description>
         <p>Initial standalone release: local Docker/Podman management.</p>

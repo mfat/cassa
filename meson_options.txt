@@ -1,0 +1,6 @@
+option('gtkghostty',
+       type: 'feature', value: 'auto',
+       description: 'Build the bundled gtkghostty terminal widget (subprojects/gtkghostty) into <libdir>/cassa for terminal tabs. Needs libghostty-vt >= 1.0 (pkg-config) and GObject Introspection; auto builds it when they are found. Without it, terminal tabs use Vte if installed.')
+option('bundle_libghostty_vt',
+       type: 'boolean', value: true,
+       description: 'Copy libghostty-vt into <libdir>/cassa next to the widget. Turn off where the distribution packages libghostty-vt itself (or a Flatpak module provides it).')

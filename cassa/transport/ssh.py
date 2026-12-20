@@ -8,6 +8,9 @@ tab, where a password or passphrase can still be typed.
 
 A new host key is accepted and remembered on first use
 (``StrictHostKeyChecking=accept-new``); a *changed* key is still refused.
+
+In a Flatpak, ``ssh`` is the host's (see :mod:`cassa.hostspawn`), so the
+user's keys, agent, ``known_hosts`` and config apply as usual.
 """
 
 from __future__ import annotations
@@ -20,17 +23,14 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from ..hostspawn import host_argv, runtime_dir
 from ..result import CommandResult
 from ..stream import StreamHandle, spawn_stream
 from .base import Transport
 
 
 def _control_dir() -> str:
-    base = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
-        os.path.expanduser("~"), ".cache")
-    path = os.path.join(base, "cassa")
-    os.makedirs(path, mode=0o700, exist_ok=True)
-    return path
+    return runtime_dir()
 
 
 def _free_port() -> int:
@@ -89,12 +89,15 @@ class SSHTransport(Transport):
         return argv
 
     def command_argv(self, command: str, *, batch: bool = True,
-                     tty: bool = False) -> List[str]:
+                     tty: bool = False, on_host: bool = True) -> List[str]:
+        """The ``ssh`` argv for ``command``; ``on_host`` wraps it to run on
+        the host in a Flatpak (terminals do that themselves)."""
         argv = self._base_argv(batch=batch)
         if tty:
             # LogLevel=ERROR drops "Shared connection to … closed." at exit.
             argv += ["-t", "-o", "LogLevel=ERROR"]
-        return argv + ["--", self.host, command]
+        argv += ["--", self.host, command]
+        return host_argv(argv) if on_host else argv
 
     # -- Transport --------------------------------------------------------
     def run(self, command: str, *, timeout: float = 30,
@@ -123,9 +126,10 @@ class SSHTransport(Transport):
                        title: Optional[str] = None, *,
                        pty_prompt: Optional[str] = None,
                        pty_response: Optional[str] = None) -> bool:
-        from ..terminal import open_local_terminal  # lazy: pulls in Vte
+        from ..terminal import open_local_terminal  # lazy: pulls in GTK
         return open_local_terminal(
-            window, self.command_argv(command, batch=False, tty=True),
+            window, self.command_argv(command, batch=False, tty=True,
+                                      on_host=False),
             title=title, pty_prompt=pty_prompt, pty_response=pty_response)
 
     # -- port forwards ----------------------------------------------------
@@ -146,6 +150,7 @@ class SSHTransport(Transport):
                 "-L", f"127.0.0.1:{local}:localhost:{remote_port}",
                 "--", self.host,
             ]
+            argv = host_argv(argv)
             try:
                 proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                         stdout=subprocess.DEVNULL,

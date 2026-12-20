@@ -1,0 +1,10 @@
+#!@PYTHON@
+"""Cassa launcher (installed by meson)."""
+
+import sys
+
+sys.path.insert(1, "@MODULEDIR@")
+
+from cassa.app import main  # noqa: E402
+
+sys.exit(main())

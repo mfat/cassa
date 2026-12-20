@@ -1,0 +1,24 @@
+Cassa
+Copyright 2026 mFat
+
+Cassa is free software, licensed under the GNU General Public License
+version 3 or later (see LICENSE).
+
+Code from other projects
+------------------------
+subprojects/gtkghostty/
+    The gtkghostty terminal widget (https://github.com/mfat/gtkghostty),
+    LGPL-2.1-or-later; see its COPYING and NOTICE. Vendored unchanged by
+    scripts/update-gtkghostty.sh; the version is in its VENDORED file.
+
+cassa/page.py, client.py, dialogs.py, widgets.py, registry.py, tab_*.py
+    The Docker Console from SSH Pilot (https://github.com/mfat/sshpilot),
+    GPL-3.0-or-later, same author; kept in step with it.
+
+cassa/host_pty.py, host_pty_helper.py, private_gi.py
+    Adapted from sshtune (GPL-3.0-or-later, same author), which took them
+    from SSH Pilot.
+
+The Flatpak also builds libghostty-vt (https://lib.ghostty.org/vt/, MIT);
+its licence and third-party list are installed under
+/app/share/licenses/io.github.mfat.Cassa/libghostty-vt.

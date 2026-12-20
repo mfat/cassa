@@ -35,7 +35,10 @@ images, volumes, networks, and Compose projects from a clean native UI.
   (a rootless daemon's socket is found automatically).
 
 Interactive/streamed commands (`exec -it`, `logs -f`, `pull`, `compose up`)
-open in an embedded **Vte** terminal tab.
+open in a terminal tab. The terminal is
+[gtkghostty](https://github.com/mfat/gtkghostty) (Ghostty's terminal core, as
+in SSH Pilot), vendored in `subprojects/gtkghostty`; where it isn't built,
+Vte is used instead.
 
 The UI is kept in step with the Docker Console in
 [sshpilot](https://github.com/mfat/sshpilot): `page.py`, `client.py`,
@@ -47,7 +50,10 @@ from it almost verbatim. The few sshpilot helpers they use come from
 
 System packages (GObject-introspection libraries — not installable via pip):
 
-- GTK 4, libadwaita ≥ 1.6, Vte 3.91, PyGObject (`python3-gi`)
+- GTK 4, libadwaita ≥ 1.6, PyGObject (`python3-gi`)
+- For terminal tabs, either gtkghostty (built by meson when
+  [libghostty-vt](https://lib.ghostty.org/vt/) ≥ 1.0 is installed; `run.py`
+  also picks up a local build) or Vte 3.91
 - A working `docker` or `podman` CLI on your machine
 
 Debian/Ubuntu:
@@ -69,6 +75,24 @@ cassa
 If your user isn't in the `docker` group, turn on **sudo** in the host menu. If
 sudo needs a password, the app asks for it once, checks it, and feeds it to
 `sudo` itself (never on a command line).
+
+
+## Install
+
+From a checkout, with meson (installs the app-menu entry and icon too):
+
+```sh
+meson setup builddir --prefix=/usr/local
+meson install -C builddir
+```
+
+If libghostty-vt is installed (found through pkg-config), this also builds
+the gtkghostty terminal into `<libdir>/cassa`, with a private copy of
+libghostty-vt. `-Dgtkghostty=disabled` skips it; `-Dbundle_libghostty_vt=false`
+leaves out the copy where the system provides the library.
+
+As a Flatpak, see [packaging/flatpak](packaging/flatpak/README.md). In the
+Flatpak, docker, podman and ssh are the ones installed on your system.
 
 ## Remote hosts (SSH)
 
