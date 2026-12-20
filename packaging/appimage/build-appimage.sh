@@ -397,6 +397,7 @@ smoke_test() {
         APPDIR="$APPDIR" \
         CASSA_APPIMAGE_LIBC="$1" \
         ${DISPLAY:+DISPLAY="$DISPLAY"} \
+        ${XAUTHORITY:+XAUTHORITY="$XAUTHORITY"} \
         ${WAYLAND_DISPLAY:+WAYLAND_DISPLAY="$WAYLAND_DISPLAY"} \
         ${XDG_RUNTIME_DIR:+XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"} \
         bash -c '. "$1"; shift; cd /; exec "$CASSA_PYTHON" "$@"' _ "$BUILD_DIR/apprun-env.sh" \

@@ -62,7 +62,7 @@ jobs:
           dpkg-buildpackage -b -us -uc
           mkdir -p dist && mv ../*.deb dist/
           lintian dist/*.deb || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-${{ matrix.runner }}
           path: dist/*.deb
@@ -93,7 +93,7 @@ jobs:
           rpmbuild -bb --define "version $version" packaging/fedora/cassa.spec
           mkdir -p dist && cp ~/rpmbuild/RPMS/*/cassa-*.rpm dist/
           rpm -qpR dist/*.rpm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpm-${{ matrix.runner }}
           path: dist/*.rpm
@@ -119,7 +119,7 @@ jobs:
             zsync file curl ca-certificates xvfb xauth
       - name: Build
         run: xvfb-run -a packaging/appimage/build-appimage.sh "" dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: appimage-${{ matrix.runner }}
           path: |
@@ -160,7 +160,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp *.pkg.tar.zst PKGBUILD .SRCINFO "$GITHUB_WORKSPACE/dist/"
           mv "$GITHUB_WORKSPACE/dist/.SRCINFO" "$GITHUB_WORKSPACE/dist/SRCINFO"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arch
           path: dist/*
@@ -173,7 +173,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: Release notes from CHANGELOG.md
