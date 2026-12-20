@@ -59,6 +59,8 @@ sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91
 ## Run
 
 ```sh
+./run.py
+# or
 python3 -m docker_console
 # or, after `pip install .`:
 docker-console
