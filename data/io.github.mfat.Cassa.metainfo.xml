@@ -53,6 +53,15 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-21">
+      <description>
+        <ul>
+          <li>SSH hosts can log in with a password: Cassa asks once per session and can remember it in the system keyring</li>
+          <li>Packages: .deb, .rpm, Arch (AUR) PKGBUILD and AppImage, built by the release workflow</li>
+          <li>The Flatpak builds on GNOME 51</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-20">
       <description>
         <p>Renamed to Cassa, with a redesigned interface and remote hosts.</p>

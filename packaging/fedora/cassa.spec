@@ -7,7 +7,7 @@
 %global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
 
 Name:           cassa
-Version:        %{?version}%{!?version:0.2.0}
+Version:        %{?version}%{!?version:0.3.0}
 Release:        1%{?dist}
 Summary:        Manage Docker and Podman containers, locally or over SSH
 # GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
@@ -82,5 +82,10 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
 
 %changelog
+* Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.3.0-1
+- SSH hosts can log in with a password: Cassa asks once per session and can remember it in the system keyring
+- Packages: .deb, .rpm, Arch (AUR) PKGBUILD and AppImage, built by the release workflow
+- The Flatpak builds on GNOME 51
+
 * Sun Dec 20 2026 Mehdi <mah.fat@gmail.com> - 0.2.0-1
 - Renamed to Cassa, with a redesigned interface and remote SSH hosts

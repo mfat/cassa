@@ -43,6 +43,10 @@ def test_bump_script_runs_on_a_copy(tmp_path):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / name).read_bytes())
+    # Something to release, whatever state the real CHANGELOG is in.
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(changelog.read_text().replace(
+        "## [Unreleased]\n", "## [Unreleased]\n\n- A test change\n", 1))
     subprocess.run([sys.executable, str(tmp_path / "scripts/bump-version.py"),
                     "9.8.7", "--date", "2030-01-02"], check=True,
                    capture_output=True)

@@ -6,6 +6,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 - SSH hosts can log in with a password: Cassa asks once per session and can
   remember it in the system keyring
 - Packages: .deb, .rpm, Arch (AUR) PKGBUILD and AppImage, built by the
