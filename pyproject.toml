@@ -21,7 +21,7 @@ classifiers = [
 ]
 
 # Runtime also needs system GObject-introspection libraries (not pip-installable):
-#   GTK 4, libadwaita >= 1.4, Vte 3.91. See README.
+#   GTK 4, libadwaita >= 1.6, Vte 3.91. See README.
 
 [project.urls]
 Homepage = "https://github.com/mfat/docker-console"

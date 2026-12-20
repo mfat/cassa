@@ -14,11 +14,11 @@ class _FakeTransport:
     def __init__(self):
         self.ran = []
 
-    def run(self, command, *, timeout=30):
+    def run(self, command, *, timeout=30, input=None):
         self.ran.append((command, timeout))
         return CommandResult(0, "ok")
 
-    def spawn_terminal(self, window, command, title=None):
+    def spawn_terminal(self, window, command, title=None, **_kw):
         return True
 
     def acquire_multiplex(self):

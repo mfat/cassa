@@ -1,28 +1,34 @@
 """GTK dialogs for the Docker Console plugin.
 
-Kept separate from page.py to avoid bloating it. Three dialogs:
+Kept separate from page.py to avoid bloating it. Dialogs:
 
-* ``ContainerDetailsDialog`` — read-only inspect view (env, mounts, networks,
-  ports, labels, image, created, restart policy).
+* ``ContainerDetailsDialog`` — Overview / Environment / Raw inspect view with
+  copy actions.
 * ``TextViewDialog`` — a monospace read-only text viewer (image history,
   compose file).
 * ``CreateContainerDialog`` — a form to create + run a container.
-* ``DockerConsoleSettingsDialog`` — plugin settings (SSH connection reuse).
+* ``ComposeUpDialog`` — ``compose up -d`` with Pull / Force recreate / extra options.
+* ``ComposeFileDialog`` — view and edit a compose file (checked before saving).
+* ``ContainerNetworksDialog`` — attach a container to networks or detach it.
+* ``VolumeBrowserDialog`` — browse a volume's files through a helper container.
+* ``DockerConsoleSettingsDialog`` — plugin settings (SSH reuse, polling, logs).
 * ``prompt_text`` — a tiny one-line input dialog (e.g. the image to pull).
 """
 
 from __future__ import annotations
 
 import shlex
+from gettext import gettext as _, ngettext
 from typing import Any, Callable, List, Optional, Tuple
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw  # noqa: E402
+from gi.repository import Gio, GLib, Gtk, Adw, Gdk, Pango  # noqa: E402
 
 from . import widgets as w  # noqa: E402
+from .compat import install_esc_to_close  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -37,6 +43,140 @@ def _dig(d: Any, *path: str, default: Any = None) -> Any:
     return cur
 
 
+def _local_time(value: Any) -> str:
+    """An inspect timestamp (RFC 3339, nanoseconds, any zone) as local
+    ``YYYY-MM-DD HH:MM:SS``. The zero time Docker and Podman use for "never"
+    becomes empty; anything unparseable is shown as it came."""
+    text = str(value or "").strip()
+    if not text or text.startswith("0001-01-01"):
+        return ""
+    try:
+        dt = GLib.DateTime.new_from_iso8601(text, GLib.TimeZone.new_utc())
+    except Exception:  # noqa: BLE001
+        dt = None
+    if dt is None:
+        return text
+    return dt.to_local().format("%Y-%m-%d %H:%M:%S")
+
+
+def _age(value: Any) -> str:
+    """How long ago an inspect timestamp was: "3 days ago", "just now"."""
+    text = str(value or "").strip()
+    if not text or text.startswith("0001-01-01"):
+        return ""
+    try:
+        dt = GLib.DateTime.new_from_iso8601(text, GLib.TimeZone.new_utc())
+    except Exception:  # noqa: BLE001
+        dt = None
+    if dt is None:
+        return ""
+    secs = int(GLib.DateTime.new_now_utc().difference(dt) / 1_000_000)
+    if secs < 60:
+        return _("just now")
+    if secs >= 86400 * 365:
+        n = secs // (86400 * 365)
+        return ngettext("{n} year ago", "{n} years ago", n).format(n=n)
+    if secs >= 86400 * 30:
+        n = secs // (86400 * 30)
+        return ngettext("{n} month ago", "{n} months ago", n).format(n=n)
+    if secs >= 86400:
+        n = secs // 86400
+        return ngettext("{n} day ago", "{n} days ago", n).format(n=n)
+    if secs >= 3600:
+        n = secs // 3600
+        return ngettext("{n} hour ago", "{n} hours ago", n).format(n=n)
+    n = secs // 60
+    return ngettext("{n} minute ago", "{n} minutes ago", n).format(n=n)
+
+
+def health_summary(d: dict) -> Tuple[str, str]:
+    """``(text, css)`` for a container's health check from inspect data:
+    ("Healthy", "success"), ("Unhealthy · 3 failures in a row", "error"),
+    ("Starting", "warning") or ("No health check", "dim-label")."""
+    health = _dig(d, "State", "Health", default=None) or _dig(
+        d, "State", "Healthcheck", default=None) or {}
+    status = str(health.get("Status") or "").lower()
+    if not status or status == "none":
+        # Configured but not run yet (e.g. Podman before the first check)
+        # is not the same as having no check at all.
+        test = _dig(d, "Config", "Healthcheck", "Test", default=None) or []
+        if isinstance(test, list) and test and str(test[0]).upper() != "NONE":
+            return _("Waiting for first check"), "dim-label"
+        return _("No health check"), "dim-label"
+    if status == "healthy":
+        return _("Healthy"), "success"
+    if status == "unhealthy":
+        streak = int(health.get("FailingStreak") or 0)
+        if streak:
+            return ngettext("Unhealthy · {n} failure in a row",
+                            "Unhealthy · {n} failures in a row",
+                            streak).format(n=streak), "error"
+        return _("Unhealthy"), "error"
+    if status == "stopped":  # Podman: the container stopped mid-check
+        return _("Stopped"), "dim-label"
+    return _("Starting"), "warning"
+
+
+def _health_rows(d: dict) -> List[Tuple[str, str]]:
+    health = _dig(d, "State", "Health", default=None) or _dig(
+        d, "State", "Healthcheck", default=None) or {}
+    test = _dig(d, "Config", "Healthcheck", "Test", default=None) or []
+    if not health and not test:
+        return []
+    rows = [(_("Status"), health_summary(d)[0])]
+    if isinstance(test, list) and test:
+        cmd = test[1:] if test[0] in ("CMD", "CMD-SHELL") else test
+        rows.append((_("Check"), " ".join(str(t) for t in cmd)))
+    log = health.get("Log") or []
+    if log:
+        last = log[-1] or {}
+        out = str(last.get("Output") or "").strip().splitlines()
+        rows.append((_("Last check"), " · ".join(p for p in (
+            _local_time(last.get("End") or last.get("Start")),
+            _("exit {code}").format(code=last.get("ExitCode", "?")),
+            out[-1][:200] if out else "") if p)))
+    return rows
+
+
+def _summary_cell(title: str, value: str, css: str = "") -> Gtk.Widget:
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+    t = Gtk.Label(label=title.upper(), xalign=0)
+    t.add_css_class("docker-colhdr")
+    box.append(t)
+    v = Gtk.Label(label=value or "—", xalign=0, wrap=True)
+    v.add_css_class("heading")
+    if css:
+        v.add_css_class(css)
+    box.append(v)
+    return box
+
+
+def _restart_policy(d: dict) -> str:
+    policy = _dig(d, "HostConfig", "RestartPolicy", default={}) or {}
+    name = policy.get("Name") or "no"
+    retries = policy.get("MaximumRetryCount") or 0
+    if name == "on-failure" and retries:
+        return ngettext("{policy}, at most {count} retry",
+                        "{policy}, at most {count} retries",
+                        retries).format(policy=name, count=retries)
+    return name
+
+
+def _network_addresses(net: Any) -> str:
+    """``10.0.0.2/24, fd00::2/64`` for one entry of ``NetworkSettings.Networks``
+    (same keys on Docker and Podman); empty when it has no address (stopped,
+    ``host`` or ``none`` network)."""
+    if not isinstance(net, dict):
+        return ""
+    out = []
+    for addr, prefix in (("IPAddress", "IPPrefixLen"),
+                         ("GlobalIPv6Address", "GlobalIPv6PrefixLen")):
+        ip = str(net.get(addr) or "").strip()
+        if ip:
+            out.append(f"{ip}/{net[prefix]}" if net.get(prefix) else ip)
+    return ", ".join(out)
+
+
 def _info_group(title: str, rows: List[Tuple[str, str]]) -> Adw.PreferencesGroup:
     group = Adw.PreferencesGroup(title=title)
     if not rows:
@@ -45,7 +185,10 @@ def _info_group(title: str, rows: List[Tuple[str, str]]) -> Adw.PreferencesGroup
         group.add(empty)
         return group
     for key, value in rows:
-        row = Adw.ActionRow(title=key, subtitle=str(value) if value else "—")
+        # Plain text: values are container data (labels such as
+        # "Maintainers <a@b.org>", commands with "&&"), not Pango markup.
+        row = Adw.ActionRow(title=key, subtitle=str(value) if value else "—",
+                            use_markup=False)
         if hasattr(row, "set_subtitle_selectable"):
             row.set_subtitle_selectable(True)  # libadwaita >= 1.3
         group.add(row)
@@ -61,6 +204,7 @@ class _DialogBase(Adw.Window):
         self.set_modal(True)
         if parent is not None:
             self.set_transient_for(parent)
+        install_esc_to_close(self)
         self._toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
         header.set_title_widget(Gtk.Label(label=title))
@@ -69,78 +213,560 @@ class _DialogBase(Adw.Window):
         self.set_content(self._toolbar)
 
 
-class ContainerDetailsDialog(_DialogBase):
-    """Read-only inspect view for a container."""
+class ContainerInspectView(Gtk.Box):
+    """A container's inspect data as Overview / Environment / Configuration
+    pages. Used by the details window and by the Containers side panel;
+    ``switcher`` is left for the owner to place."""
 
-    def __init__(self, parent: Optional[Gtk.Window], name: str, data: dict) -> None:
-        super().__init__(parent, f"{name} — details")
-        scroller = Gtk.ScrolledWindow(vexpand=True)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
-                       margin_top=16, margin_bottom=16, margin_start=16, margin_end=16)
-        scroller.set_child(body)
-        self._toolbar.set_content(scroller)
-        for group in self._build_groups(data):
-            body.append(group)
+    def __init__(self, data: dict, *, initial_page: str = "overview",
+                 compact: bool = False, top: Optional[Gtk.Widget] = None) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
+        self._data = data
+        self._compact = compact
+
+        stack = Gtk.Stack(vexpand=True)
+        self._stack = stack
+        switcher = Gtk.StackSwitcher(stack=stack)
+        self.switcher = switcher
+        self.append(stack)
+
+        overview = Gtk.ScrolledWindow(vexpand=True)
+        overview_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
+                                margin_top=16, margin_bottom=16,
+                                margin_start=16, margin_end=16)
+        overview.set_child(overview_body)
+        if top is not None:
+            overview_body.append(top)
+        overview_body.append(self._build_summary(data))
+        for group in self._build_overview_groups(data):
+            overview_body.append(group)
+        stack.add_titled(overview, "overview", _("Overview"))
+
+        env_scroller = Gtk.ScrolledWindow(vexpand=True)
+        env_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                           margin_top=16, margin_bottom=16,
+                           margin_start=16, margin_end=16)
+        env_scroller.set_child(env_body)
+        env_group = Adw.PreferencesGroup(title=_("Environment"))
+        env_rows = self._env_pairs(data)
+        if not env_rows:
+            empty = Adw.ActionRow(title="—")
+            empty.add_css_class("dim-label")
+            env_group.add(empty)
+        else:
+            for key, value in env_rows:
+                row = Adw.ActionRow(title=key, subtitle=value or "—")
+                if hasattr(row, "set_subtitle_selectable"):
+                    row.set_subtitle_selectable(True)
+                env_group.add(row)
+        env_body.append(env_group)
+        stack.add_titled(env_scroller, "env", _("Environment"))
+
+        # The whole container configuration as Docker / Podman report it
+        # (``inspect``), searchable and copyable.
+        raw_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        search = Gtk.SearchEntry(placeholder_text=_("Find in configuration"))
+        search.set_margin_top(8)
+        search.set_margin_bottom(8)
+        search.set_margin_start(12)
+        search.set_margin_end(12)
+        raw_box.append(search)
+        raw_scroller = Gtk.ScrolledWindow(vexpand=True)
+        raw_view = Gtk.TextView()
+        raw_view.set_editable(False)
+        raw_view.set_monospace(True)
+        raw_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        raw_view.set_top_margin(8)
+        raw_view.set_bottom_margin(8)
+        raw_view.set_left_margin(12)
+        raw_view.set_right_margin(12)
+        import json as _json
+        try:
+            raw_text = _json.dumps(data, indent=2, default=str)
+        except Exception:  # noqa: BLE001
+            raw_text = str(data)
+        buf = raw_view.get_buffer()
+        buf.set_text(raw_text)
+        buf.create_tag("match", background="yellow", foreground="black")
+        self._raw_view = raw_view
+        search.connect("search-changed", self._on_raw_search)
+        search.connect("activate", self._on_raw_search)
+        raw_scroller.set_child(raw_view)
+        raw_box.append(raw_scroller)
+        stack.add_titled(raw_box, "raw", _("Configuration"))
+
+        page = _PAGE_ALIASES.get((initial_page or "overview").lower(), "overview")
+        stack.set_visible_child_name(page)
+
+    def show_page(self, page: str) -> None:
+        self._stack.set_visible_child_name(_PAGE_ALIASES.get(page, "overview"))
+
+    def _build_summary(self, d: dict) -> Gtk.Widget:
+        """The few facts people open this for, at a glance: state, health,
+        restarts, age and networks."""
+        state = _dig(d, "State", default={}) or {}
+        # A canonical key picks the style; only the shown label is translated.
+        key = str(state.get("Status") or "").lower()
+        if state.get("Restarting"):
+            key = "restarting"
+        labels = {"running": _("Running"), "restarting": _("Restarting"),
+                  "paused": _("Paused"), "exited": _("Exited")}
+        status = labels.get(key, key.capitalize())
+        status_css = {"running": "success", "restarting": "warning",
+                      "paused": "warning"}.get(key, "")
+        if key == "exited" and state.get("ExitCode") not in (None, 0):
+            status = _("Exited {code}").format(code=state.get("ExitCode"))
+            status_css = "error"
+        health, health_css = health_summary(d)
+        restarts = int(_dig(d, "RestartCount", default=0) or 0)
+        created = _dig(d, "Created", default="")
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        card.add_css_class("card")
+        for side in ("top", "bottom", "start", "end"):
+            getattr(card, f"set_margin_{side}")(0)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                        margin_top=12, margin_bottom=12,
+                        margin_start=14, margin_end=14)
+        card.append(inner)
+        created_cell = _summary_cell(_("Created"), _age(created) or "—")
+        created_cell.set_tooltip_text(_local_time(created) or None)
+        items = [
+            _summary_cell(_("State"), status or "—", status_css),
+            _summary_cell(_("Health"), health, health_css),
+            _summary_cell(_("Restarts"), str(restarts),
+                          "warning" if restarts else ""),
+            created_cell,
+        ]
+        # One row of four in the window; two by two in the narrow panel.
+        cells = Gtk.Grid(column_spacing=12, row_spacing=10,
+                         column_homogeneous=True)
+        per_row = 2 if getattr(self, "_compact", False) else 4
+        for i, item in enumerate(items):
+            cells.attach(item, i % per_row, i // per_row, 1, 1)
+        inner.append(cells)
+
+        nets = _dig(d, "NetworkSettings", "Networks", default={}) or {}
+        if nets:
+            # The label, then the chips three to a line (no wrapping box in
+            # GTK 4 / older libadwaita, and a FlowBox mis-sizes in a card).
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            lbl = Gtk.Label(label=_("Networks").upper(), xalign=0)
+            lbl.add_css_class("docker-colhdr")
+            row.append(lbl)
+            line = None
+            for i, (net_name, net) in enumerate(sorted(nets.items())):
+                if i % 3 == 0:
+                    line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                                   spacing=6)
+                    row.append(line)
+                chip = Gtk.Label(label=net_name)
+                chip.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+                chip.set_max_width_chars(22)
+                chip.add_css_class("docker-port")
+                chip.add_css_class("static")
+                addr = _network_addresses(net)
+                chip.set_tooltip_text(addr or None)
+                line.append(chip)
+            inner.append(row)
+        return card
+
+    def _on_raw_search(self, entry: Gtk.SearchEntry) -> None:
+        buf = self._raw_view.get_buffer()
+        start, end = buf.get_bounds()
+        buf.remove_tag_by_name("match", start, end)
+        needle = entry.get_text()
+        if not needle:
+            return
+        first = None
+        it = start
+        while True:
+            found = it.forward_search(needle, Gtk.TextSearchFlags.CASE_INSENSITIVE, None)
+            if not found:
+                break
+            m_start, m_end = found
+            buf.apply_tag_by_name("match", m_start, m_end)
+            if first is None:
+                first = m_start.copy()
+            it = m_end
+        if first is not None:
+            self._raw_view.scroll_to_iter(first, 0.1, False, 0, 0)
+
+    def _copy_env(self) -> None:
+        lines = [f"{k}={v}" for k, v in self._env_pairs(self._data)]
+        text = "\n".join(lines)
+        display = Gdk.Display.get_default()
+        if display is not None and text:
+            display.get_clipboard().set(text)
+
+    def _copy_json(self) -> None:
+        import json as _json
+        try:
+            text = _json.dumps(self._data, indent=2, default=str)
+        except Exception:  # noqa: BLE001
+            text = str(self._data)
+        display = Gdk.Display.get_default()
+        if display is not None and text:
+            display.get_clipboard().set(text)
 
     @staticmethod
-    def _build_groups(d: dict) -> List[Adw.PreferencesGroup]:
+    def _env_pairs(d: dict) -> List[Tuple[str, str]]:
+        rows = []
+        for entry in (_dig(d, "Config", "Env", default=[]) or []):
+            k, _unused, v = str(entry).partition("=")
+            rows.append((k, v))
+        return rows
+
+    @staticmethod
+    def _build_overview_groups(d: dict) -> List[Adw.PreferencesGroup]:
         name = (_dig(d, "Name", default="") or "").lstrip("/")
-        rp = _dig(d, "HostConfig", "RestartPolicy", "Name", default="") or "no"
-        general = _info_group("General", [
-            ("Name", name),
-            ("ID", (_dig(d, "Id", default="") or "")[:12]),
-            ("Image", _dig(d, "Config", "Image", default="")),
-            ("Created", _dig(d, "Created", default="")),
-            ("Restart policy", rp),
-            ("Command", " ".join(_dig(d, "Config", "Cmd", default=[]) or [])),
+        general = _info_group(_("General"), [
+            (_("Name"), name),
+            (_("ID"), (_dig(d, "Id", default="") or "")[:12]),
+            (_("Image"), _dig(d, "Config", "Image", default="")),
+            (_("Created"), _local_time(_dig(d, "Created", default=""))),
+            (_("Restart policy"), _restart_policy(d)),
+            (_("Command"), " ".join(_dig(d, "Config", "Cmd", default=[]) or [])),
         ])
         state = _dig(d, "State", default={}) or {}
-        state_group = _info_group("State", [
-            ("Status", state.get("Status", "")),
-            ("Started", state.get("StartedAt", "")),
-            ("Exit code", str(state.get("ExitCode", ""))),
-        ])
+        state_rows = [
+            (_("Status"), state.get("Status", "")),
+            (_("Started"), _local_time(state.get("StartedAt", ""))),
+        ]
+        running = bool(state.get("Running")) or state.get("Status") == "running"
+        finished = _local_time(state.get("FinishedAt", ""))
+        if finished and not running:
+            state_rows.append((_("Finished"), finished))
+        state_rows.append((_("Exit code"), str(state.get("ExitCode", ""))))
+        # Docker and Podman both keep the count at the top level.
+        state_rows.append((_("Restarts"), str(_dig(d, "RestartCount", default=0) or 0)))
+        if state.get("OOMKilled"):
+            state_rows.append((_("Stopped by"), _("Out of memory")))
+        if state.get("Error"):
+            state_rows.append((_("Error"), state.get("Error")))
+        state_group = _info_group(_("State"), state_rows)
 
-        # Ports: HostConfig.PortBindings {"80/tcp": [{"HostIp","HostPort"}]}
         port_rows: List[Tuple[str, str]] = []
         for cport, binds in (_dig(d, "HostConfig", "PortBindings", default={}) or {}).items():
             hosts = ", ".join(
                 f"{b.get('HostIp') or '0.0.0.0'}:{b.get('HostPort', '')}" for b in (binds or []))
-            port_rows.append((cport, hosts or "(published)"))
-        ports = _info_group("Ports", port_rows)
+            port_rows.append((cport, hosts or _("(published)")))
+        ports = _info_group(_("Ports"), port_rows)
 
-        nets = list((_dig(d, "NetworkSettings", "Networks", default={}) or {}).keys())
-        networks = _info_group("Networks", [(n, "") for n in nets])
+        nets = _dig(d, "NetworkSettings", "Networks", default={}) or {}
+        networks = _info_group(_("Networks"), [
+            (name, _network_addresses(net)) for name, net in nets.items()])
 
         mount_rows = [(m.get("Source", ""), m.get("Destination", ""))
                       for m in (_dig(d, "Mounts", default=[]) or [])]
-        mounts = _info_group("Mounts / volumes", mount_rows)
-
-        env_rows = []
-        for entry in (_dig(d, "Config", "Env", default=[]) or []):
-            k, _, v = str(entry).partition("=")
-            env_rows.append((k, v))
-        envs = _info_group("Environment", env_rows)
+        mounts = _info_group(_("Mounts / volumes"), mount_rows)
 
         labels = _dig(d, "Config", "Labels", default={}) or {}
-        labels_group = _info_group("Labels", sorted(labels.items()))
+        labels_group = _info_group(_("Labels"), sorted(labels.items()))
 
-        return [general, state_group, ports, networks, mounts, envs, labels_group]
+        groups = [general, state_group]
+        health_rows = _health_rows(d)
+        if health_rows:
+            groups.append(_info_group(_("Health check"), health_rows))
+        return groups + [ports, networks, mounts, labels_group]
+
+_PAGE_ALIASES = {"overview": "overview", "env": "env", "environment": "env",
+                 "raw": "raw", "config": "raw", "inspect": "raw"}
+
+
+class ContainerDetailsDialog(_DialogBase):
+    """Read-only inspect window for a container (Overview / Environment /
+    Configuration)."""
+
+    # Kept on the window class for callers and tests.
+    _env_pairs = staticmethod(ContainerInspectView._env_pairs)
+    _build_overview_groups = staticmethod(ContainerInspectView._build_overview_groups)
+
+    def __init__(self, parent: Optional[Gtk.Window], name: str, data: dict,
+                 *, initial_page: str = "overview") -> None:
+        super().__init__(
+            parent,
+            _("{name} — details").format(name=name),
+            width=640,
+            height=700,
+        )
+        self._data = data
+        self._name = name
+        view = ContainerInspectView(data, initial_page=initial_page)
+        self._view = view
+        self._stack = view._stack
+        self._raw_view = view._raw_view
+
+        copy_env = Gtk.Button(label=_("Copy env"))
+        copy_env.add_css_class("flat")
+        copy_env.set_tooltip_text(_("Copy environment variables"))
+        copy_env.connect("clicked", lambda _b: view._copy_env())
+        self._header.pack_end(copy_env)
+        copy_json = Gtk.Button(label=_("Copy JSON"))
+        copy_json.add_css_class("flat")
+        copy_json.set_tooltip_text(_("Copy full inspect JSON"))
+        copy_json.connect("clicked", lambda _b: view._copy_json())
+        self._header.pack_end(copy_json)
+        self._header.set_title_widget(view.switcher)
+        self._toolbar.set_content(view)
 
 
 class TextViewDialog(_DialogBase):
-    """A monospace, read-only text viewer (image history, compose file)."""
+    """A monospace, read-only text viewer (image history, compose file).
+
+    Text is mouse-selectable and copyable (Ctrl+C / context menu)."""
 
     def __init__(self, parent: Optional[Gtk.Window], title: str, text: str) -> None:
         super().__init__(parent, title, width=680, height=560)
         scroller = Gtk.ScrolledWindow(vexpand=True)
         view = Gtk.TextView()
         view.set_editable(False)
+        view.set_cursor_visible(True)
         view.set_monospace(True)
         view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-        view.get_buffer().set_text(text or "(empty)")
+        view.set_top_margin(8)
+        view.set_bottom_margin(8)
+        view.set_left_margin(12)
+        view.set_right_margin(12)
+        view.get_buffer().set_text(text or _("(empty)"))
         scroller.set_child(view)
         self._toolbar.set_content(scroller)
+        self._view = view
+        # Focus the view so Ctrl+A / Ctrl+C work immediately.
+        def _focus_view() -> bool:
+            view.grab_focus()
+            return False
+
+        GLib.idle_add(_focus_view)
+
+
+
+class ComposeFileDialog(_DialogBase):
+    """View and edit a compose file. ``on_save(text, deploy, done)`` saves
+    (and with *deploy* runs ``compose up``); the dialog stays open until
+    ``done(error)`` reports success (``None``) or shows the error inline, so
+    a draft Compose rejects is never lost. Read-only when ``on_save`` is None."""
+
+    def __init__(self, parent: Optional[Gtk.Window], path: str, text: str,
+                 on_save: Optional[Callable[[str, bool, Callable[[Optional[str]], None]], None]]
+                 ) -> None:
+        super().__init__(parent, path, width=760, height=640)
+        self._on_save = on_save
+        self._original = text or ""
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._banner = Adw.Banner()
+        box.append(self._banner)
+        scroller = Gtk.ScrolledWindow(vexpand=True)
+        view = Gtk.TextView()
+        view.set_editable(on_save is not None)
+        view.set_monospace(True)
+        view.set_wrap_mode(Gtk.WrapMode.NONE)
+        for side in ("top", "bottom"):
+            getattr(view, f"set_{side}_margin")(8)
+        for side in ("left", "right"):
+            getattr(view, f"set_{side}_margin")(12)
+        view.get_buffer().set_text(self._original)
+        scroller.set_child(view)
+        box.append(scroller)
+        self._toolbar.set_content(box)
+        self._view = view
+
+        if on_save is not None:
+            group = Gio.SimpleActionGroup()
+            deploy = Gio.SimpleAction.new("save-deploy", None)
+            deploy.connect("activate", lambda *_a: self._save(True))
+            group.add_action(deploy)
+            self.insert_action_group("compose-file", group)
+            menu = Gio.Menu()
+            menu.append(_("Save and deploy"), "compose-file.save-deploy")
+            self._save_btn = Adw.SplitButton(label=_("Save"), menu_model=menu)
+            self._save_btn.add_css_class("suggested-action")
+            self._save_btn.set_dropdown_tooltip(_("More save options"))
+            self._save_btn.connect("clicked", lambda _b: self._save(False))
+            self._header.pack_end(self._save_btn)
+            cancel = Gtk.Button(label=_("Cancel"))
+            cancel.connect("clicked", lambda _b: self.close())
+            self._header.pack_start(cancel)
+        GLib.idle_add(lambda: view.grab_focus() and False)
+
+    def text(self) -> str:
+        buf = self._view.get_buffer()
+        return buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
+
+    def _save(self, deploy: bool) -> None:
+        if self._on_save is None:
+            return
+        self._save_btn.set_sensitive(False)
+        self._banner.set_revealed(False)
+
+        def done(error: Optional[str]) -> None:
+            self._save_btn.set_sensitive(True)
+            if error is None:
+                self.close()
+                return
+            # The draft stays in the editor; Compose's own message says what
+            # is wrong with it.
+            self._banner.set_title(GLib.markup_escape_text(error))
+            self._banner.set_revealed(True)
+
+        self._on_save(self.text(), deploy, done)
+
+
+class ContainerNetworksDialog(_DialogBase):
+    """Attach a container to networks or detach it: one switch per network.
+    ``on_toggle(network, attach, done)`` runs the change; ``done(error)``
+    puts the switch back when it failed."""
+
+    def __init__(self, parent: Optional[Gtk.Window], name: str,
+                 networks: List[str], attached: List[str],
+                 on_toggle: Callable[[str, bool, Callable[[Optional[str]], None]], None]
+                 ) -> None:
+        super().__init__(parent, _("{name} — networks").format(name=name),
+                         width=480, height=480)
+        self._on_toggle = on_toggle
+        self._busy = False
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup(
+            description=_("Changes apply to the running container at once."))
+        self.switches: dict = {}
+        for net in networks:
+            row = Adw.ActionRow(title=net, use_markup=False)
+            switch = Gtk.Switch(valign=Gtk.Align.CENTER, active=net in attached)
+            switch.connect("notify::active", self._on_switch, net)
+            row.add_suffix(switch)
+            row.set_activatable_widget(switch)
+            group.add(row)
+            self.switches[net] = switch
+        page.add(group)
+        self._toolbar.set_content(page)
+
+    def _on_switch(self, switch: Gtk.Switch, _pspec, net: str) -> None:
+        if self._busy:
+            return
+        attach = switch.get_active()
+        switch.set_sensitive(False)
+
+        def apply(error: Optional[str]) -> bool:
+            switch.set_sensitive(True)
+            if error is not None:
+                self._busy = True  # put it back without re-running the change
+                switch.set_active(not attach)
+                self._busy = False
+            return False
+
+        # Never change the switch from inside its own notify handler: GTK's
+        # switch spins when its state is set back during the emission.
+        self._on_toggle(net, attach, lambda error: GLib.idle_add(apply, error))
+
+
+def _human_size(size: int) -> str:
+    return GLib.format_size(int(size or 0))
+
+
+class VolumeBrowserDialog(_DialogBase):
+    """Browse a volume's files: folders open in place, files open read-only
+    (first megabyte). ``list_dir(path, done)`` and ``read_file(path, done)``
+    deliver ``(result, error)``; ``open_shell()`` opens a terminal with the
+    volume mounted read-write."""
+
+    def __init__(self, parent: Optional[Gtk.Window], volume: str, *,
+                 list_dir: Callable[[str, Callable], None],
+                 read_file: Callable[[str, Callable], None],
+                 open_shell: Callable[[], None]) -> None:
+        super().__init__(parent, volume, width=640, height=560)
+        self._list_dir = list_dir
+        self._read_file = read_file
+        self._path = "/"
+
+        self._up_btn = Gtk.Button(icon_name="go-up-symbolic")
+        self._up_btn.set_tooltip_text(_("Parent folder"))
+        self._up_btn.connect("clicked", lambda _b: self._open(self._parent(self._path)))
+        self._header.pack_start(self._up_btn)
+        shell = Gtk.Button(icon_name="utilities-terminal-symbolic")
+        shell.set_tooltip_text(_("Open shell in volume"))
+        shell.connect("clicked", lambda _b: open_shell())
+        self._header.pack_end(shell)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                      margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
+        self._path_label = Gtk.Label(xalign=0, selectable=True)
+        self._path_label.add_css_class("monospace")
+        box.append(self._path_label)
+        self._status = Gtk.Label(xalign=0, wrap=True, selectable=True)
+        self._status.add_css_class("dim-label")
+        box.append(self._status)
+        scroller = Gtk.ScrolledWindow(vexpand=True)
+        self.listbox = Gtk.ListBox()
+        self.listbox.add_css_class("boxed-list")
+        self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.listbox.connect("row-activated", self._on_row_activated)
+        scroller.set_child(self.listbox)
+        box.append(scroller)
+        self._toolbar.set_content(box)
+        self._open("/")
+        # The first listing on a host also downloads the helper image.
+        if self._status.get_label() == _("Loading…"):
+            self._status.set_label(_("Loading… The first time, a small helper "
+                                     "image (busybox) is downloaded."))
+
+    @staticmethod
+    def _parent(path: str) -> str:
+        parent = path.rstrip("/").rsplit("/", 1)[0]
+        return parent or "/"
+
+    @staticmethod
+    def _join(path: str, name: str) -> str:
+        return path.rstrip("/") + "/" + name
+
+    def _open(self, path: str) -> None:
+        self._path = path
+        self._path_label.set_label(path)
+        self._up_btn.set_sensitive(path != "/")
+        self._status.set_label(_("Loading…"))
+        self._status.set_visible(True)
+        self._list_dir(path, lambda rows, err, p=path: self._on_listed(p, rows, err))
+
+    def _on_listed(self, path: str, rows: Optional[List[dict]],
+                   err: Optional[Exception]) -> None:
+        if path != self._path:
+            return  # the user moved on
+        w.clear_listbox(self.listbox)
+        if err is not None:
+            self._status.set_label(w.describe_docker_failure(str(err)))
+            return
+        if not rows:
+            self._status.set_label(_("This folder is empty"))
+            return
+        self._status.set_visible(False)
+        for entry in rows:
+            icon = {"dir": "folder-symbolic", "link": "adw-external-link-symbolic"
+                    }.get(entry["type"], "text-x-generic-symbolic")
+            subtitle = "" if entry["type"] == "dir" else _human_size(entry["size"])
+            row = Adw.ActionRow(title=entry["name"], subtitle=subtitle, use_markup=False,
+                                activatable=entry["type"] in ("dir", "file", "link"))
+            row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            if entry["type"] == "dir":
+                row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            row._entry = entry
+            self.listbox.append(row)
+
+    def _on_row_activated(self, _lb: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        entry = getattr(row, "_entry", None)
+        if entry is None:
+            return
+        path = self._join(self._path, entry["name"])
+        if entry["type"] == "dir":
+            self._open(path)
+            return
+
+        def shown(text: Optional[str], err: Optional[Exception]) -> None:
+            if err is not None:
+                self._status.set_label(w.describe_docker_failure(str(err)))
+                self._status.set_visible(True)
+                return
+            TextViewDialog(self, path, text or "").present()
+
+        self._read_file(path, shown)
 
 
 class _PairList(Gtk.Box):
@@ -157,7 +783,7 @@ class _PairList(Gtk.Box):
         # Standard Adwaita: a flat, circular "+" rather than a text label.
         add = Gtk.Button(icon_name="list-add-symbolic")
         add.set_halign(Gtk.Align.START)
-        add.set_tooltip_text("Add")
+        add.set_tooltip_text(_("Add"))
         add.add_css_class("flat")
         add.add_css_class("circular")
         add.connect("clicked", lambda _b: self.add_row())
@@ -204,15 +830,15 @@ class CreateContainerDialog(_DialogBase):
     def __init__(self, parent: Optional[Gtk.Window], images: List[str],
                  networks: Optional[List[str]] = None,
                  on_create: Optional[Callable[[dict], None]] = None) -> None:
-        super().__init__(parent, "Create container", width=560, height=680)
+        super().__init__(parent, _("Create container"), width=560, height=680)
         self._on_create = on_create
         self._networks = networks or ["bridge", "host", "none"]
 
-        create_btn = Gtk.Button(label="Create")
+        create_btn = Gtk.Button(label=_("Create"))
         create_btn.add_css_class("suggested-action")
         create_btn.connect("clicked", self._on_create_clicked)
         self._header.pack_end(create_btn)
-        cancel_btn = Gtk.Button(label="Cancel")
+        cancel_btn = Gtk.Button(label=_("Cancel"))
         cancel_btn.connect("clicked", lambda _b: self.close())
         self._header.pack_start(cancel_btn)
 
@@ -222,57 +848,57 @@ class CreateContainerDialog(_DialogBase):
         scroller.set_child(body)
         self._toolbar.set_content(scroller)
 
-        basics = Adw.PreferencesGroup(title="Container")
-        self._image_row = Adw.EntryRow(title="Image *")
+        basics = Adw.PreferencesGroup(title=_("Container"))
+        self._image_row = Adw.EntryRow(title=_("Image *"))
         if images:
             self._image_row.set_text(images[0])
         basics.add(self._image_row)
-        self._name_row = Adw.EntryRow(title="Name")
+        self._name_row = Adw.EntryRow(title=_("Name"))
         basics.add(self._name_row)
-        self._restart_row = Adw.ComboRow(title="Restart policy")
+        self._restart_row = Adw.ComboRow(title=_("Restart policy"))
         self._restart_row.set_model(Gtk.StringList.new(list(_RESTART_POLICIES)))
         basics.add(self._restart_row)
-        self._command_row = Adw.EntryRow(title="Command (optional)")
-        self._command_row.set_tooltip_text(
+        self._command_row = Adw.EntryRow(title=_("Command (optional)"))
+        self._command_row.set_tooltip_text(_(
             "Parsed like a shell line; quotes are respected and each argument is "
-            "passed safely (not run through a remote shell)")
+            "passed safely (not run through a remote shell)"))
         basics.add(self._command_row)
         body.append(basics)
 
-        body.append(self._section("Ports (host : container)", "_ports",
+        body.append(self._section(_("Ports (host : container)"), "_ports",
                                   _PairList("8080", "80", ":")))
-        body.append(self._section("Volumes (host path : container path)", "_volumes",
+        body.append(self._section(_("Volumes (host path : container path)"), "_volumes",
                                   _PairList("/host/path", "/container/path", ":")))
-        body.append(self._section("Environment (KEY = value)", "_envs",
-                                  _PairList("KEY", "value", "=")))
+        body.append(self._section(_("Environment (KEY = value)"), "_envs",
+                                  _PairList("KEY", _("value"), "=")))
         body.append(self._build_advanced())
 
     def _build_advanced(self) -> Adw.PreferencesGroup:
         """Collapsed 'Advanced options': network, -i/-t, user, memory, cpu."""
         group = Adw.PreferencesGroup()
-        expander = Adw.ExpanderRow(title="Advanced options")
+        expander = Adw.ExpanderRow(title=_("Advanced options"))
         group.add(expander)
 
-        self._network_row = Adw.ComboRow(title="Network")
+        self._network_row = Adw.ComboRow(title=_("Network"))
         self._network_row.set_model(Gtk.StringList.new(self._networks))
         if "bridge" in self._networks:
             self._network_row.set_selected(self._networks.index("bridge"))
         expander.add_row(self._network_row)
 
         self._interactive_switch = self._switch_row(
-            expander, "Keep STDIN open (-i)", "Required for interactive containers")
+            expander, _("Keep STDIN open (-i)"), _("Required for interactive containers"))
         self._tty_switch = self._switch_row(
-            expander, "Allocate a pseudo-TTY (-t)",
-            "Together with -i, keeps a shell container (e.g. alpine) alive")
+            expander, _("Allocate a pseudo-TTY (-t)"),
+            _("Together with -i, keeps a shell container (e.g. alpine) alive"))
 
-        self._user_row = Adw.EntryRow(title="Run as user")
-        self._user_row.set_tooltip_text("UID:GID or a username (--user)")
+        self._user_row = Adw.EntryRow(title=_("Run as user"))
+        self._user_row.set_tooltip_text(_("UID:GID or a username (--user)"))
         expander.add_row(self._user_row)
-        self._memory_row = Adw.EntryRow(title="Memory limit")
-        self._memory_row.set_tooltip_text("e.g. 512m, 2g (--memory)")
+        self._memory_row = Adw.EntryRow(title=_("Memory limit"))
+        self._memory_row.set_tooltip_text(_("e.g. 512m, 2g (--memory)"))
         expander.add_row(self._memory_row)
-        self._cpus_row = Adw.EntryRow(title="CPU limit")
-        self._cpus_row.set_tooltip_text("number of cores, e.g. 1.5 (--cpus)")
+        self._cpus_row = Adw.EntryRow(title=_("CPU limit"))
+        self._cpus_row.set_tooltip_text(_("number of cores, e.g. 1.5 (--cpus)"))
         expander.add_row(self._cpus_row)
         return group
 
@@ -332,51 +958,146 @@ class CreateContainerDialog(_DialogBase):
             self._on_create(spec)
 
 
+class ComposeUpDialog(_DialogBase):
+    """``compose up -d`` with options (#1457): Pull newer images, Force
+    recreate, plus free-text arguments such as ``--scale web=2``. Calls
+    ``on_up(force_recreate, argv, pull)``;
+    the argv is parsed here (quotes respected) and quoted by the client."""
+
+    EXAMPLE = "--scale web=2"
+
+    def __init__(self, parent: Optional[Gtk.Window], project: str,
+                 on_up: Callable[[bool, List[str], bool], None], *,
+                 pull: bool = False) -> None:
+        super().__init__(parent, _("Up with options"), width=480, height=360)
+        self._on_up = on_up
+
+        up_btn = Gtk.Button(label=_("Run"))
+        up_btn.add_css_class("suggested-action")
+        up_btn.connect("clicked", self._on_up_clicked)
+        self._header.pack_end(up_btn)
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _b: self.close())
+        self._header.pack_start(cancel_btn)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
+                       margin_top=12, margin_bottom=16, margin_start=16, margin_end=16)
+        self._toolbar.set_content(body)
+
+        group = Adw.PreferencesGroup(
+            title=project,
+            description=_("Added to compose up -d, for example {example}").format(
+                example=self.EXAMPLE))
+        row = Adw.ActionRow(title=_("Pull newer images"), subtitle="--pull always")
+        self._pull_switch = Gtk.Switch(valign=Gtk.Align.CENTER, active=pull)
+        row.add_suffix(self._pull_switch)
+        row.set_activatable_widget(self._pull_switch)
+        group.add(row)
+        row = Adw.ActionRow(title=_("Force recreate"), subtitle="--force-recreate")
+        self._force_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        row.add_suffix(self._force_switch)
+        row.set_activatable_widget(self._force_switch)
+        group.add(row)
+        self._options_row = Adw.EntryRow(title=_("Options"))
+        self._options_row.connect("entry-activated", self._on_up_clicked)
+        group.add(self._options_row)
+        body.append(group)
+
+    def _on_up_clicked(self, *_a) -> None:
+        self._options_row.remove_css_class("error")
+        try:
+            argv = shlex.split(self._options_row.get_text().strip())
+        except ValueError:
+            self._options_row.add_css_class("error")
+            return  # unbalanced quotes — keep the dialog open for a fix
+        force = self._force_switch.get_active()
+        pull = self._pull_switch.get_active()
+        self.close()
+        self._on_up(force, argv, pull)
+
+
 class DockerConsoleSettingsDialog(_DialogBase):
     """Plugin settings for the Docker Console page."""
 
     def __init__(self, parent: Optional[Gtk.Window], *,
-                 reuse_ssh: bool,
-                 on_reuse_ssh_changed: Callable[[bool], None],
                  refresh_interval: int = 10,
-                 on_refresh_interval_changed: Optional[Callable[[int], None]] = None) -> None:
-        super().__init__(parent, "Docker Console Settings", width=420, height=300)
-        close = Gtk.Button(icon_name="window-close-symbolic")
-        close.set_tooltip_text("Close")
+                 on_refresh_interval_changed: Optional[Callable[[int], None]] = None,
+                 log_tail: int = 200,
+                 on_log_tail_changed: Optional[Callable[[int], None]] = None,
+                 max_log_lines: int = 2000,
+                 on_max_log_lines_changed: Optional[Callable[[int], None]] = None,
+                 host_name: Optional[str] = None,
+                 docker_host: str = "",
+                 detected_docker_host: str = "",
+                 on_docker_host_changed: Optional[Callable[[str], None]] = None,
+                 ) -> None:
+        super().__init__(parent, _("Docker Console Settings"), width=420, height=520)
+        close = Gtk.Button(icon_name="sshpilot-close-symbolic")
+        close.set_tooltip_text(_("Close"))
         close.connect("clicked", lambda _b: self.close())
         self._header.pack_end(close)
 
-        self._reuse_row = Adw.SwitchRow()
-        self._reuse_row.set_title("Reuse SSH connection")
-        self._reuse_row.set_subtitle(
-            "One open connection per host — faster status checks"
-        )
-        self._reuse_row.set_active(reuse_ssh)
-        self._reuse_row.connect(
-            "notify::active",
-            lambda row, _pspec: on_reuse_ssh_changed(row.get_active()),
-        )
-
-        group = Adw.PreferencesGroup(title="Connection")
-        group.add(self._reuse_row)
-
         self._interval_row = Adw.SpinRow.new_with_range(2, 60, 1)
-        self._interval_row.set_title("Auto-refresh interval")
-        self._interval_row.set_subtitle("Seconds between updates of the visible tab")
+        self._interval_row.set_title(_("Auto-refresh interval"))
+        self._interval_row.set_subtitle(_("Seconds between updates of the visible tab"))
         self._interval_row.set_value(int(refresh_interval))
         if on_refresh_interval_changed is not None:
             self._interval_row.connect(
                 "notify::value",
                 lambda row, _pspec: on_refresh_interval_changed(int(row.get_value())),
             )
-        polling = Adw.PreferencesGroup(title="Polling")
+        polling = Adw.PreferencesGroup(title=_("Polling"))
         polling.add(self._interval_row)
+
+        logs = Adw.PreferencesGroup(title=_("Logs"))
+        self._tail_row = Adw.SpinRow.new_with_range(10, 5000, 50)
+        self._tail_row.set_title(_("Default log tail"))
+        self._tail_row.set_subtitle(_("Lines fetched when loading or starting Follow"))
+        self._tail_row.set_value(int(log_tail))
+        if on_log_tail_changed is not None:
+            self._tail_row.connect(
+                "notify::value",
+                lambda row, _pspec: on_log_tail_changed(int(row.get_value())),
+            )
+        logs.add(self._tail_row)
+        self._max_lines_row = Adw.SpinRow.new_with_range(100, 20000, 100)
+        self._max_lines_row.set_title(_("Max buffered lines"))
+        self._max_lines_row.set_subtitle(
+            _("Oldest lines are dropped when the ring buffer is full"))
+        self._max_lines_row.set_value(int(max_log_lines))
+        if on_max_log_lines_changed is not None:
+            self._max_lines_row.connect(
+                "notify::value",
+                lambda row, _pspec: on_max_log_lines_changed(int(row.get_value())),
+            )
+        logs.add(self._max_lines_row)
+
+        daemon = None
+        if host_name and on_docker_host_changed is not None:
+            daemon = Adw.PreferencesGroup(
+                title=_("Daemon on {name}").format(name=host_name))
+            if detected_docker_host and not docker_host:
+                hint = _("Leave empty to auto-detect (found {socket}). "
+                         "Example: unix:///run/user/1000/docker.sock").format(
+                             socket=detected_docker_host)
+            else:
+                hint = _("Leave empty to auto-detect, e.g. a rootless daemon. "
+                         "Example: unix:///run/user/1000/docker.sock")
+            daemon.set_description(hint)
+            self._docker_host_row = Adw.EntryRow(title=_("Socket"))
+            self._docker_host_row.set_text(docker_host or "")
+            self._docker_host_row.set_show_apply_button(True)
+            self._docker_host_row.connect(
+                "apply", lambda row: on_docker_host_changed(row.get_text()))
+            daemon.add(self._docker_host_row)
 
         scroller = Gtk.ScrolledWindow(vexpand=True)
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
                        margin_top=16, margin_bottom=16, margin_start=16, margin_end=16)
-        body.append(group)
+        if daemon is not None:
+            body.append(daemon)
         body.append(polling)
+        body.append(logs)
         scroller.set_child(body)
         self._toolbar.set_content(scroller)
 
@@ -388,7 +1109,7 @@ def prompt_text(parent: Optional[Gtk.Window], heading: str, body: str,
     dialog = w.build_alert(heading, body)
     entry = Gtk.Entry(placeholder_text=placeholder, activates_default=True)
     dialog.set_extra_child(entry)
-    dialog.add_response("cancel", "Cancel")
+    dialog.add_response("cancel", _("Cancel"))
     dialog.add_response("ok", ok_label)
     dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
     dialog.set_default_response("ok")

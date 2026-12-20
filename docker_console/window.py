@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw  # noqa: E402
+from gi.repository import Gio, Gtk, Adw  # noqa: E402
 
 from .connections import LOCAL_NICKNAME, ConnectionRegistry
 from .context import AppContext
@@ -30,7 +30,8 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         self.ctx = AppContext(self._registry, self._settings, window=self)
 
         self._tab_view = Adw.TabView()
-        tab_bar = Adw.TabBar(view=self._tab_view)
+        # Only shown once a terminal tab joins the console page.
+        tab_bar = Adw.TabBar(view=self._tab_view, autohide=True)
 
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title="Docker Console", subtitle=""))
@@ -50,7 +51,7 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         page = DockerConsolePage(self.ctx, initial_host=LOCAL_NICKNAME)
         self._page_tab = self._tab_view.append(page)
         self._page_tab.set_title("Docker Console")
-        self._tab_view.set_page_pinned(self._page_tab, True)
+        self._page_tab.set_icon(Gio.ThemedIcon.new("brand-docker-symbolic"))
 
     # -- terminal tabs ----------------------------------------------------
     def add_terminal_tab(self, widget: Gtk.Widget, title: str) -> Adw.TabPage:
@@ -60,7 +61,7 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         return page
 
     def _on_close_page(self, view: Adw.TabView, page: Adw.TabPage) -> bool:
-        # Terminal tabs close normally; the pinned main page can't be closed.
+        # Terminal tabs close normally; the console page can't be closed.
         view.close_page_finish(page, page is not self._page_tab)
         return True  # we handled it
 

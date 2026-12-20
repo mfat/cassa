@@ -2,8 +2,11 @@
 
 import logging
 
+import shlex
+
 import pytest
 
+from docker_console import client as client_mod
 from docker_console.client import DockerClient, DockerError
 
 
@@ -29,7 +32,8 @@ def test_ps_builds_command_and_parses_ndjson():
     line = '{"ID":"abc","Names":"web","State":"running"}'
     client, calls = _recording_client(lambda c: FakeResult(stdout=line + "\n"))
     rows = client.ps()
-    assert calls[-1] == "docker ps -a --format '{{json .}}'"
+    assert calls[-1] == ("docker ps -a --format "
+                         + shlex.quote(client_mod._PS_FORMAT))
     assert rows == [{"ID": "abc", "Names": "web", "State": "running"}]
 
 
@@ -80,7 +84,7 @@ def test_volumes_networks_compose_ps_commands():
     rows = '[{"Service":"web","State":"running"}]'
     client2, calls2 = _recording_client(lambda c: FakeResult(stdout=rows))
     assert client2.compose_ps("proj")[0]["Service"] == "web"
-    assert calls2[-1] == "docker compose -p proj ps --format json"
+    assert calls2[-1] == "docker compose -p proj ps -a --format json"
 
 
 def test_compose_ls_degrades_to_table():

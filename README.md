@@ -12,27 +12,42 @@ images, volumes, networks, and Compose projects from a clean native UI.
 
 ## Features
 
-- **Containers** — list (with health), start/stop/restart/pause/kill/remove, search,
-  inspect details, **create** (image, ports, volumes, env, network, `-i`/`-t`, user,
-  memory/CPU limits), open an interactive **shell**, follow **logs**.
-- **Logs** — in-page snapshot with search, errors-only, auto-scroll, copy, save, and
-  auto-refresh; or follow live in a terminal tab.
-- **Stats** — per-container CPU/memory/IO table, plus streaming **live stats**.
-- **Images** — list, pull, history, remove, prune (images / system / volumes).
-- **Volumes / Networks** — list, inspect, remove.
-- **Compose** — list projects, up/redeploy, start/stop/restart, per-service breakdown,
-  view the compose file, tear down.
-- Pausable auto-refresh with a configurable interval; optional `sudo`; docker/podman
-  runtime override.
+- **Containers** — a table grouped by Compose stack (collapsible, with a stack
+  filter) and a status filter (All / Running / Problems / Stopped); health and
+  exit-code badges, published ports as clickable links, live CPU/memory bars.
+  Start/stop/restart/pause/kill/remove, multi-select for bulk actions, and a
+  **side panel** with details, logs and stats for the selected container.
+  **Create** containers (image, ports, volumes, env, network, `-i`/`-t`, user,
+  memory/CPU limits), open a **shell**, manage a container's networks.
+  Toolbox and Distrobox containers are labelled and entered with their own tool.
+- **Logs** — per-container or whole-stack, with follow, search, errors-only,
+  timestamps, copy and save; very long lines are cut.
+- **Stacks (Compose)** — up (split button with “Up with options”), redeploy,
+  start/stop/restart, per-service breakdown, view and **edit** the compose
+  files (passwords are kept out of saved files), tear down.
+- **Images** — a table with “Used by” counts, In use / Unused / **Updates**
+  filters (checks registries for newer images), pull, history, remove, prune.
+- **Volumes / Networks** — tables with in-use filters, inspect and remove; a
+  read-only volume file browser; connect containers to networks.
+- Disk-usage summary, pausable auto-refresh with a configurable interval,
+  optional `sudo` (asks for the password once and answers later prompts for
+  you), docker/podman runtime override, and a per-host `DOCKER_HOST` setting
+  (a rootless daemon's socket is found automatically).
 
-Interactive/streamed commands (`exec -it`, `logs -f`, `stats`, `pull`, `compose up`)
+Interactive/streamed commands (`exec -it`, `logs -f`, `pull`, `compose up`)
 open in an embedded **Vte** terminal tab.
+
+The UI is kept in step with the Docker Console in
+[sshpilot](https://github.com/mfat/sshpilot): `page.py`, `client.py`,
+`dialogs.py`, `widgets.py`, `registry.py` and the `tab_*.py` modules are copied
+from it almost verbatim. The few sshpilot helpers they use come from
+`compat.py`, and `context.py` stands in for sshpilot's plugin context.
 
 ## Requirements
 
 System packages (GObject-introspection libraries — not installable via pip):
 
-- GTK 4, libadwaita ≥ 1.4, Vte 3.91, PyGObject (`python3-gi`)
+- GTK 4, libadwaita ≥ 1.6, Vte 3.91, PyGObject (`python3-gi`)
 - A working `docker` or `podman` CLI on your machine
 
 Debian/Ubuntu:
@@ -49,8 +64,9 @@ python3 -m docker_console
 docker-console
 ```
 
-If your user isn't in the `docker` group, toggle **sudo** in the header (requires
-passwordless sudo for the captured calls; interactive terminals will prompt).
+If your user isn't in the `docker` group, turn on **sudo** in the host menu. If
+sudo needs a password, the app asks for it once, checks it, and feeds it to
+`sudo` itself (never on a command line).
 
 ## Adding remote hosts (planned)
 

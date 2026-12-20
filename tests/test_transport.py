@@ -49,3 +49,34 @@ def test_run_oserror(monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake_run)
     res = LocalTransport().run("docker ps")
     assert res.exit_code == -1 and "no /bin/sh" in res.stderr
+
+
+def test_local_stream_delivers_lines_and_exit_code():
+    import threading
+
+    from docker_console.transport.local import LocalTransport
+
+    lines, codes, done = [], [], threading.Event()
+
+    def dispatch(fn, *args):
+        fn(*args)
+
+    def on_done(code):
+        codes.append(code)
+        done.set()
+
+    handle = LocalTransport().stream(
+        "cat; echo err >&2; exit 3", on_line=lines.append, on_done=on_done,
+        input="a\nb\n", dispatch=dispatch)
+    assert done.wait(5)
+    assert lines == ["a", "b", "err"]
+    assert codes == [3]
+    handle.stop()  # stopping a finished stream is harmless
+    assert not handle.running
+
+
+def test_local_run_passes_stdin():
+    from docker_console.transport.local import LocalTransport
+
+    res = LocalTransport().run("cat", input="pw\n")
+    assert (res.exit_code, res.stdout) == (0, "pw\n")

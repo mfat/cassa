@@ -7,6 +7,8 @@ A real implementation would:
 * ``run(command)``  → ``subprocess.run(["ssh", "-F", <config>, <host>, command])``
   (capture stdout/stderr/exit code into a ``CommandResult``), reusing the user's
   ``~/.ssh/config`` for auth/ProxyJump.
+* ``stream(command, …)`` → the same ``ssh`` argv through
+  :func:`docker_console.stream.spawn_stream`.
 * ``spawn_terminal(window, command)`` → open a Vte tab running
   ``ssh -t -F <config> <host> command`` (a PTY for ``docker exec -it`` etc.).
 * ``acquire_multiplex`` / ``release_multiplex`` → add
@@ -33,9 +35,14 @@ class SSHTransport(Transport):
             "local-first. See docker_console/transport/ssh.py for the plan."
         )
 
-    def run(self, command: str, *, timeout: float = 30) -> CommandResult:  # pragma: no cover
+    def run(self, command: str, *, timeout: float = 30,
+            input: Optional[str] = None) -> CommandResult:  # pragma: no cover
+        raise NotImplementedError
+
+    def stream(self, command: str, **_kw: Any):  # pragma: no cover
         raise NotImplementedError
 
     def spawn_terminal(self, window: Any, command: str,
-                       title: Optional[str] = None) -> bool:  # pragma: no cover
+                       title: Optional[str] = None,
+                       **_kw: Any) -> bool:  # pragma: no cover
         raise NotImplementedError
