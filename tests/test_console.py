@@ -17,8 +17,8 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from docker_console import client as client_mod
-from docker_console.client import (
+from cassa import client as client_mod
+from cassa.client import (
     DockerClient, DockerError, parse_published_ports)
 
 
@@ -343,7 +343,7 @@ def test_compose_up_with_options_quotes_every_argument():
 
 def test_compose_up_dialog_parses_options():
     _gtk_or_skip()
-    from docker_console.dialogs import ComposeUpDialog
+    from cassa.dialogs import ComposeUpDialog
 
     got = []
     dlg = ComposeUpDialog(None, "stack",
@@ -553,7 +553,7 @@ def test_parse_ndjson_logs_skipped_lines(caplog):
     import logging
     client, _ = _recording_client(lambda c: FakeResult(stdout='{"ID":"1"}\nbroken\n'))
     with caplog.at_level(logging.DEBUG,
-                         logger="docker_console.client"):
+                         logger="cassa.client"):
         assert client.ps() == [{"ID": "1"}]
     assert any("failed to parse" in r.message or "unparseable" in r.message
                for r in caplog.records)
@@ -570,7 +570,7 @@ def test_client_logs_commands_and_results(caplog):
 
     client, _ = _recording_client(responder)
     with caplog.at_level(logging.DEBUG,
-                         logger="docker_console.client"):
+                         logger="cassa.client"):
         client.images()
         client.ping()
     messages = [r.getMessage() for r in caplog.records]
@@ -586,7 +586,7 @@ def test_detect_runtime_logs_result(caplog):
     import logging
     client, _ = _recording_client(lambda c: FakeResult(stdout="podman\n"))
     with caplog.at_level(logging.DEBUG,
-                         logger="docker_console.client"):
+                         logger="cassa.client"):
         assert client.detect_runtime() == "podman"
     assert any("detected runtime: podman" in r.getMessage()
                for r in caplog.records)
@@ -778,7 +778,7 @@ def _fake_stream_handle():
 
 def test_page_builds_all_tabs():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     names = []
@@ -792,7 +792,7 @@ def test_page_builds_all_tabs():
 
 def test_page_hardening_widgets_and_helpers():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     # Pause toggle defaults off; toggling sets the paused flag.
@@ -830,7 +830,7 @@ def test_page_hardening_widgets_and_helpers():
 
 def test_dismiss_active_confirm_bumps_generation():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     gen0 = page._confirm_gen
@@ -862,7 +862,7 @@ def test_confirm_handler_ignored_after_dismiss():
 
 def test_settings_dialog_exposes_refresh_interval():
     _gtk_or_skip()
-    from docker_console.dialogs import DockerConsoleSettingsDialog
+    from cassa.dialogs import DockerConsoleSettingsDialog
 
     seen = {}
     dlg = DockerConsoleSettingsDialog(
@@ -875,7 +875,7 @@ def test_settings_dialog_exposes_refresh_interval():
 
 def test_create_dialog_rejects_unbalanced_command():
     _gtk_or_skip()
-    from docker_console.dialogs import CreateContainerDialog
+    from cassa.dialogs import CreateContainerDialog
 
     called = []
     dlg = CreateContainerDialog(None, ["nginx"], ["bridge"], lambda s: called.append(s))
@@ -888,7 +888,7 @@ def test_create_dialog_rejects_unbalanced_command():
 
 def test_page_host_button_shows_initial_host():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     class Conn:
         def __init__(self, n):
@@ -910,7 +910,7 @@ def test_page_host_button_shows_initial_host():
 
 def test_details_dialog_renders_inspect_data():
     _gtk_or_skip()
-    from docker_console.dialogs import ContainerDetailsDialog
+    from cassa.dialogs import ContainerDetailsDialog
 
     data = {
         "Name": "/web", "Id": "abc123def456",
@@ -930,7 +930,7 @@ def test_details_dialog_renders_inspect_data():
 
 def test_create_and_textview_dialogs_construct():
     _gtk_or_skip()
-    from docker_console.dialogs import (
+    from cassa.dialogs import (
         CreateContainerDialog, TextViewDialog)
 
     captured = {}
@@ -968,7 +968,7 @@ def test_resolve_sudo_prompts_when_password_required():
     """The probe must ask for a password whenever `sudo -n` is denied — even on
     a host where plain docker works — instead of silently running `sudo -n`."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_sudo_ctx({}), initial_host="web")
 
@@ -991,7 +991,7 @@ def test_probe_pending_blocks_auto_refresh_until_sudo_ready(monkeypatch):
     """Map-time timer must not list containers with ``sudo -n`` before the
     host probe has resolved a required sudo password (first-load race)."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     settings = {"sudo:web": True}
     page = DockerConsolePage(_sudo_ctx(settings), initial_host="web")
@@ -1019,7 +1019,7 @@ def test_probe_pending_blocks_auto_refresh_until_sudo_ready(monkeypatch):
 
 def test_resolve_sudo_passwordless():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_sudo_ctx({}), initial_host="web")
     # `sudo -n` succeeds -> passwordless, no prompt, no cached password.
@@ -1029,7 +1029,7 @@ def test_resolve_sudo_passwordless():
 
 def test_resolve_sudo_not_sudoers():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_sudo_ctx({}), initial_host="web")
 
@@ -1046,7 +1046,7 @@ def test_resolve_sudo_not_sudoers():
 
 def test_resolve_sudo_does_not_use_a_frontend_secret_store():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_sudo_ctx({}), initial_host="web")
     def rc(nick, command, *, timeout=None, input=None):
@@ -1071,7 +1071,7 @@ def test_is_sudo_denied_error(text, expected):
 
 def test_check_sudo():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     def rc_ok(nick, command, *, timeout=None, input=None):
         return FakeResult()
@@ -1093,7 +1093,7 @@ def test_check_sudo():
 # --- ANSI stripping (Logs tab TextView cannot render escapes) --------------
 
 def test_strip_ansi_removes_color_codes():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     raw = (
         "\x1b[36mwebpack_version=\x1b[0m5.105.0\n"
@@ -1111,7 +1111,7 @@ def test_strip_ansi_removes_color_codes():
 
 
 def test_strip_ansi_empty_and_plain():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.strip_ansi("") == ""
     assert w.strip_ansi(None) == ""  # type: ignore[arg-type]
@@ -1121,7 +1121,7 @@ def test_strip_ansi_empty_and_plain():
 # --- failure placeholder / toast truncation --------------------------------
 
 def test_truncate_message_keeps_short_text():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     display, truncated = w.truncate_message("permission denied", 480)
     assert display == "permission denied"
@@ -1129,7 +1129,7 @@ def test_truncate_message_keeps_short_text():
 
 
 def test_truncate_message_clips_long_log():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     log = "\n".join(f"error line {i}: boom" for i in range(80))
     display, truncated = w.truncate_message(log, 480)
@@ -1139,7 +1139,7 @@ def test_truncate_message_clips_long_log():
 
 
 def test_truncate_toast_collapses_newlines():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     toast = w.truncate_toast("failed:\n" + ("x" * 400))
     assert "\n" not in toast
@@ -1150,7 +1150,7 @@ def test_placeholder_error_shows_human_summary():
     """Failures show a parsed human summary (plain selectable label, no framed
     log box); the raw output expands inline via the "Show detailed log" toggle."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     ph = page._containers_placeholder
@@ -1209,7 +1209,7 @@ def test_placeholder_error_shows_human_summary():
 
 def test_text_view_dialog_is_selectable():
     _gtk_or_skip()
-    from docker_console.dialogs import TextViewDialog
+    from cassa.dialogs import TextViewDialog
 
     dlg = TextViewDialog(None, "Error details", "copy me\nline 2")
     assert dlg._view.get_editable() is False
@@ -1222,7 +1222,7 @@ def test_text_view_dialog_is_selectable():
 # --- loading status feed under the Docker mark ------------------------------
 
 def test_describe_docker_failure_parses_real_output():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     cases = [
         ("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
@@ -1251,7 +1251,7 @@ def test_describe_docker_failure_parses_real_output():
 
 def test_status_feed_shows_under_mark_while_loading():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     ph = page._containers_placeholder
@@ -1286,7 +1286,7 @@ def test_status_feed_shows_under_mark_while_loading():
 def test_containers_sync_updates_in_place():
     """Polling refresh should reuse list rows when state/actions are unchanged."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [
@@ -1324,7 +1324,7 @@ def test_containers_sync_reenables_kept_row_actions():
     """#1453: a Restart leaves the container running, so its row is kept and the
     pressed (disabled) button stayed disabled for good."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [
@@ -1348,7 +1348,7 @@ def test_containers_sync_reenables_kept_row_actions():
 
 def test_containers_refresh_during_poll_runs_again():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     started = []
@@ -1376,7 +1376,7 @@ def test_loaded_flags_suppress_repulse():
     """Auto-refresh of an already-loaded (even empty) view must not re-pulse —
     otherwise the logo flaps every tick."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     assert page._containers_loaded is False
@@ -1389,7 +1389,7 @@ def test_loaded_flags_suppress_repulse():
 def test_shared_selection_updates_selected_cid():
     """Containers list selection updates shared ``_selected_cid``."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [
@@ -1404,7 +1404,7 @@ def test_shared_selection_updates_selected_cid():
 def test_logs_dialog_opens_for_container():
     """Logs is a row action dialog, not a stack tab."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "web", "ID": "a1"}]
@@ -1422,7 +1422,7 @@ def test_timestamps_switch_applies_at_once():
     the next Load. It reloads the snapshot, or restarts Follow with -t."""
     _gtk_or_skip()
     from gi.repository import GLib
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "web", "ID": "a1"}]
@@ -1466,7 +1466,7 @@ def test_timestamps_switch_applies_at_once():
 
 def test_on_docker_event_line_triggers_refresh():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     calls = []
@@ -1503,7 +1503,7 @@ def test_parse_published_ports():
 def _local_runner(calls, stdout=""):
     """A run_command shaped like the page's local runner (see
     ``DockerConsolePage._run_command_for``)."""
-    from docker_console import compat as plugin_api
+    from cassa import compat as plugin_api
 
     def run_local(_nickname, command, **_kwargs):
         calls.append(command)
@@ -1586,7 +1586,7 @@ def _visible_rows(listbox):
 def test_filter_entries_on_images_volumes_networks_compose():
     """#1335: every list tab, not just Containers, has a filter entry."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     cases = [
@@ -1639,7 +1639,7 @@ def test_filter_entries_on_images_volumes_networks_compose():
     ("tcp://10.0.0.5:2375", "tcp://10.0.0.5:2375"),
 ])
 def test_normalize_docker_host(value, expected):
-    from docker_console.client import normalize_docker_host
+    from cassa.client import normalize_docker_host
     assert normalize_docker_host(value) == expected
 
 
@@ -1701,7 +1701,7 @@ def test_find_rootless_socket():
 
 
 def _probe_page(settings, rc):
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     ctx = _sudo_ctx(settings)
     ctx.run_command = rc
@@ -1757,7 +1757,7 @@ def test_probe_respects_user_socket_and_skips_detection():
 
 def test_settings_dialog_docker_host_row():
     _gtk_or_skip()
-    from docker_console.dialogs import DockerConsoleSettingsDialog
+    from cassa.dialogs import DockerConsoleSettingsDialog
 
     seen = []
     dlg = DockerConsoleSettingsDialog(
@@ -1793,7 +1793,7 @@ def test_ps_template_carries_the_compose_project():
 
 
 def test_compose_ports_formats_publishers():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     # Shape of `docker compose ps --format json` (also behind podman compose).
     web = {"Service": "web", "Publishers": [
@@ -1814,7 +1814,7 @@ def test_compose_ports_formats_publishers():
     ("Created", (None, None)),
 ])
 def test_exit_status_parses_ps_status(status, expected):
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.exit_status(status) == expected
 
@@ -1824,14 +1824,14 @@ def test_exit_status_parses_ps_status(status, expected):
     (1, True), (3, True), (127, True), (255, True),
 ])
 def test_failed_exit_codes(code, failed):
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.is_failed_exit(code) is failed
 
 
 def test_container_condition_tells_crashes_from_stops():
     _gtk_or_skip()
-    from docker_console.tab_containers import (
+    from cassa.tab_containers import (
         ContainersTabMixin as M)
 
     assert M._container_condition({"Status": "Up 5 minutes"}) == "running"
@@ -1844,7 +1844,7 @@ def test_container_condition_tells_crashes_from_stops():
 
 def test_containers_sorted_by_project_then_running_then_name():
     _gtk_or_skip()
-    from docker_console.tab_containers import (
+    from cassa.tab_containers import (
         ContainersTabMixin as M)
 
     rows = [
@@ -1866,7 +1866,7 @@ def test_containers_sorted_by_project_then_running_then_name():
 
 
 def test_compose_missing_only_for_real_missing_compose():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     banner = ('\x1b[4m>>>> Executing external compose provider '
               '"/usr/libexec/docker/cli-plugins/docker-compose". Please see '
@@ -1887,7 +1887,7 @@ def test_compose_missing_only_for_real_missing_compose():
 
 def test_details_dialog_state_rows_and_markup_safety():
     _gtk_or_skip()
-    from docker_console import dialogs
+    from cassa import dialogs
 
     data = {
         "Name": "/crasher", "Id": "0c57670c75051234",
@@ -1930,7 +1930,7 @@ def test_details_dialog_state_rows_and_markup_safety():
 
 def test_local_time_handles_zero_and_garbage():
     _gtk_or_skip()
-    from docker_console import dialogs
+    from cassa import dialogs
 
     assert dialogs._local_time("0001-01-01T00:00:00Z") == ""
     assert dialogs._local_time("") == ""
@@ -1939,7 +1939,7 @@ def test_local_time_handles_zero_and_garbage():
 
 def test_container_row_has_more_actions_menu_and_crash_icon():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [
@@ -2219,7 +2219,7 @@ def test_image_digests_uses_one_inspect():
     ("<none>:<none>", None),
 ])
 def test_registry_parse_reference(ref, parsed):
-    from docker_console import registry
+    from cassa import registry
 
     assert registry.parse_reference(ref) == parsed
 
@@ -2233,7 +2233,7 @@ def test_registry_parse_reference(ref, parsed):
     ("<none>:<none>", None),
 ])
 def test_registry_normalize_reference_keeps_local_registries(ref, parsed):
-    from docker_console import registry
+    from cassa import registry
 
     assert registry.normalize_reference(ref) == parsed
 
@@ -2247,7 +2247,7 @@ def test_used_by_counts_images_from_local_registries(repo, tag):
     """Sam 2026-12-14: an image from localhost:5000 read "Unused" while a
     running container used it, under both of its tags."""
     import types
-    from docker_console.tab_images import ImagesTabMixin
+    from cassa.tab_images import ImagesTabMixin
 
     sync = "localhost:5000/fernhill/orders-sync"
     images = [
@@ -2283,7 +2283,7 @@ def _fake_registry(digest, *, needs_token=True):
 
 
 def test_registry_check_up_to_date_and_update():
-    from docker_console import registry
+    from cassa import registry
 
     request, calls = _fake_registry("sha256:new")
     assert registry.check("nginx:alpine", ["nginx@sha256:old"], request) == registry.UPDATE
@@ -2299,7 +2299,7 @@ def test_registry_check_up_to_date_and_update():
 
 
 def test_registry_check_unknown_never_claims_an_update():
-    from docker_console import registry
+    from cassa import registry
 
     def denied(method, url, headers):
         return 401, {"www-authenticate": 'Basic realm="private"'}, b""
@@ -2313,7 +2313,7 @@ def test_registry_check_unknown_never_claims_an_update():
 
 
 def test_readable_status_drops_podman_zero_time():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.readable_status("Exited (0) 292 years ago") == "Exited (0)"
     assert w.readable_status("Exited (3) 4 minutes ago") == "Exited (3) 4 minutes ago"
@@ -2322,7 +2322,7 @@ def test_readable_status_drops_podman_zero_time():
 
 def test_bulk_selection_tracks_checked_rows():
     _gtk_or_skip()
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     ran = []
     bulk = w.BulkSelection([("Stop", ran.append, False)])
@@ -2344,7 +2344,7 @@ def test_bulk_selection_tracks_checked_rows():
 
 def test_bulk_run_reports_failures_once():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._run_async = lambda fn, done: done(fn(), None)
@@ -2362,8 +2362,8 @@ def test_bulk_run_reports_failures_once():
 
 def test_container_row_shows_update_badge_after_check():
     _gtk_or_skip()
-    from docker_console import registry
-    from docker_console.page import DockerConsolePage
+    from cassa import registry
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "web", "Image": "nginx:alpine", "ID": "w1",
@@ -2388,7 +2388,7 @@ def test_container_row_shows_update_badge_after_check():
 
 def test_volume_browser_dialog_navigates():
     _gtk_or_skip()
-    from docker_console.dialogs import VolumeBrowserDialog
+    from cassa.dialogs import VolumeBrowserDialog
 
     listed = []
 
@@ -2414,7 +2414,7 @@ def test_volume_browser_dialog_navigates():
 
 def test_networks_dialog_reverts_switch_on_failure():
     _gtk_or_skip()
-    from docker_console.dialogs import ContainerNetworksDialog
+    from cassa.dialogs import ContainerNetworksDialog
 
     calls = []
 
@@ -2443,7 +2443,7 @@ def test_networks_dialog_reverts_switch_on_failure():
 
 def test_compose_file_dialog_keeps_draft_on_error():
     _gtk_or_skip()
-    from docker_console.dialogs import ComposeFileDialog
+    from cassa.dialogs import ComposeFileDialog
 
     saved = []
 
@@ -2480,7 +2480,7 @@ def test_restarting_follow_replaces_the_shown_log_instead_of_appending(monkeypat
     which replays the history. It used to be appended to what was shown, so
     every line appeared twice and Save wrote a doubled file."""
     from collections import deque
-    from docker_console import tab_logs
+    from cassa import tab_logs
 
     log = [f"line {i}" for i in range(1, 402)]
 
@@ -2569,7 +2569,7 @@ def test_restarting_follow_replaces_the_shown_log_instead_of_appending(monkeypat
     ("<none>:<none>", False),
 ])
 def test_server_local_registry_refs(ref, local):
-    from docker_console import registry
+    from cassa import registry
 
     assert registry.is_server_local_registry(ref) is local
 
@@ -2577,7 +2577,7 @@ def test_server_local_registry_refs(ref, local):
 def test_describe_docker_failure_reports_a_failed_pull_not_its_progress_line():
     """Podman prints "Trying to pull …" before the error: as the summary it
     read as "still loading" while the pull had failed."""
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     podman = ("Trying to pull docker.io/library/busybox:latest...\n"
               "Error: initializing source docker://busybox:latest: pinging container "
@@ -2596,7 +2596,7 @@ def test_describe_docker_failure_reports_a_failed_pull_not_its_progress_line():
 
 def test_details_overview_shows_network_addresses():
     _gtk_or_skip()
-    from docker_console.dialogs import _network_addresses
+    from cassa.dialogs import _network_addresses
 
     assert _network_addresses({"IPAddress": "10.77.208.2", "IPPrefixLen": 24}) == \
         "10.77.208.2/24"
@@ -2626,7 +2626,7 @@ def test_detect_runtime_tells_a_connection_failure_from_no_runtime():
 
 def test_uptime_and_status_pill_helpers():
     _gtk_or_skip()
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.uptime_text("Up 3 days (healthy)") == "3 days"
     assert w.uptime_text("Exited (0) 2 hours ago") == "2 hours ago"
@@ -2662,7 +2662,7 @@ def _three_containers(page):
 
 def test_filter_pills_count_and_filter_rows():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     _three_containers(page)
@@ -2671,7 +2671,7 @@ def test_filter_pills_count_and_filter_rows():
                       "problem": "Problems  1", "stopped": "Stopped  1"}
 
     def visible():
-        from docker_console import widgets as w
+        from cassa import widgets as w
         return [r.get_child()._docker_name
                 for r in w.listbox_rows(page._containers_list) if r.get_visible()]
 
@@ -2689,7 +2689,7 @@ def test_filter_pills_count_and_filter_rows():
 
 def test_stats_fill_inline_meters_on_running_rows():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     _three_containers(page)
@@ -2708,7 +2708,7 @@ def test_stats_fill_inline_meters_on_running_rows():
 
 def test_disk_chip_sums_system_df():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._on_disk([
@@ -2725,7 +2725,7 @@ def test_disk_chip_sums_system_df():
 
 
 def test_system_df_and_ps_templates():
-    from docker_console import client as client_mod
+    from cassa import client as client_mod
 
     assert '"com.docker.compose.project.config_files"' in client_mod._PS_FORMAT
     calls = []
@@ -2744,7 +2744,7 @@ def test_stack_header_moves_when_search_hides_first_row():
     """Searching away a stack's first container moves its heading to the next
     visible row of the stack, and clearing the search moves it back."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = page._sorted_containers([
@@ -2767,7 +2767,7 @@ def test_stack_header_moves_when_search_hides_first_row():
 
 def test_stats_failure_and_recreated_container_clear_meters():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     _three_containers(page)
@@ -2784,7 +2784,7 @@ def test_stats_failure_and_recreated_container_clear_meters():
 
 def test_ports_beyond_two_stay_reachable():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "web", "Image": "nginx", "ID": "a" * 12,
@@ -2817,7 +2817,7 @@ def test_host_dot_settles_from_disk_probe():
     """The host dot leaves its loading state even when Containers isn't the
     visible section, because ``system df`` runs on every host load."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._set_host_state("")
@@ -2831,7 +2831,7 @@ def test_host_dot_settles_from_disk_probe():
 
 def test_details_summary_health_and_inspect_page():
     _gtk_or_skip()
-    from docker_console import dialogs
+    from cassa import dialogs
 
     data = {"Name": "/api", "RestartCount": 3, "Created": "2026-01-01T00:00:00Z",
             "State": {"Status": "running", "Running": True,
@@ -2857,7 +2857,7 @@ def test_cancelled_ssh_prompt_clears_previous_host():
     """Cancelling the SSH prompt for a new host leaves no rows, counts or
     crash-loop banner from the previous host on screen."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     _three_containers(page)
@@ -2873,7 +2873,7 @@ def test_cancelled_ssh_prompt_clears_previous_host():
 
 
 def test_udp_and_range_ports_stay_visible():
-    from docker_console import widgets as w
+    from cassa import widgets as w
 
     assert w.other_ports("0.0.0.0:5353->53/udp, :::5353->53/udp") == [
         ("5353 → 53/udp", True)]
@@ -2882,7 +2882,7 @@ def test_udp_and_range_ports_stay_visible():
         ("7000-7001 → 7000-7001/tcp", True)]
     _gtk_or_skip()
     from gi.repository import Gtk
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "dns", "Image": "coredns", "ID": "d" * 12,
@@ -2895,7 +2895,7 @@ def test_udp_and_range_ports_stay_visible():
 
 def test_stack_headers_use_one_pass_project_index():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     rows = []
@@ -2918,7 +2918,7 @@ def test_stack_headers_use_one_pass_project_index():
 
 def test_host_dot_settles_from_any_section():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._set_host_state("")
@@ -2931,7 +2931,7 @@ def test_host_dot_settles_from_any_section():
 
 def test_content_is_clamped_and_standalone_header_counts():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     assert page._content_clamp.get_maximum_size() == DockerConsolePage._CONTENT_WIDTH
@@ -2949,7 +2949,7 @@ def test_content_is_clamped_and_standalone_header_counts():
 
 def test_health_summary_unrun_and_stopped_checks():
     _gtk_or_skip()
-    from docker_console import dialogs
+    from cassa import dialogs
 
     configured = {"State": {"Health": {"Status": ""}},
                   "Config": {"Healthcheck": {"Test": ["CMD", "true"]}}}
@@ -2962,7 +2962,7 @@ def test_health_summary_unrun_and_stopped_checks():
 
 def test_details_state_label_keeps_style_when_translated():
     _gtk_or_skip()
-    from docker_console import dialogs
+    from cassa import dialogs
 
     dlg = dialogs.ContainerDetailsDialog(
         None, "w", {"Name": "/w", "State": {"Status": "restarting",
@@ -2975,7 +2975,7 @@ def test_details_state_label_keeps_style_when_translated():
 
 def test_cached_image_repaint_does_not_touch_host_dot():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._set_host_state("bad")
@@ -2984,7 +2984,7 @@ def test_cached_image_repaint_does_not_touch_host_dot():
 
 
 def _panel_page():
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     inspected = []
@@ -3114,7 +3114,7 @@ _IMAGES = [
 
 def _row_texts(listbox):
     from gi.repository import Gtk
-    from docker_console import widgets as w
+    from cassa import widgets as w
     out = []
     for row in w.listbox_rows(listbox):
         out.append([c.get_label() for c in _descendants(row)
@@ -3124,7 +3124,7 @@ def _row_texts(listbox):
 
 def test_images_table_shows_usage_and_filters():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._on_images(_IMAGES, None)
@@ -3151,7 +3151,7 @@ def test_images_table_shows_usage_and_filters():
 
 def test_volumes_and_networks_used_by_columns():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._on_volumes([{"Name": "pgdata", "Driver": "local"},
@@ -3173,7 +3173,7 @@ def test_volumes_and_networks_used_by_columns():
 
 def test_usage_failure_and_basic_runtime_show_dashes():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._on_volumes([{"Name": "pgdata", "Driver": "local"}], None)
@@ -3185,7 +3185,7 @@ def test_usage_failure_and_basic_runtime_show_dashes():
 
 
 def test_container_usage_falls_back_to_basic_template():
-    from docker_console import client as client_mod
+    from cassa import client as client_mod
 
     calls = []
 
@@ -3206,7 +3206,7 @@ def test_container_usage_falls_back_to_basic_template():
 
 def test_host_switch_drops_cached_images():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._on_images(_IMAGES, None)
@@ -3220,7 +3220,7 @@ def test_host_switch_drops_cached_images():
 
 
 def test_container_usage_asks_for_untruncated_mounts():
-    from docker_console import client as client_mod
+    from cassa import client as client_mod
 
     calls = []
 
@@ -3260,7 +3260,7 @@ def test_panel_reloads_on_health_only_change_and_escape_from_list():
 
 def _stack_page(store=None):
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     store = {} if store is None else store
     ctx = _gtk_ctx()
@@ -3283,7 +3283,7 @@ def _stack_page(store=None):
 
 
 def _rows_by_name(page):
-    from docker_console import widgets as w
+    from cassa import widgets as w
     return {r.get_child()._docker_name: r for r in w.listbox_rows(page._containers_list)}
 
 
@@ -3362,7 +3362,7 @@ def test_stack_filter_shows_one_stack_and_counts_it():
 
 def test_stack_filter_hidden_without_stacks():
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     page = DockerConsolePage(_gtk_ctx(), initial_host="web")
     page._containers = [{"Names": "lone", "Image": "z", "ID": "d" * 12,
@@ -3475,7 +3475,7 @@ def test_environment_rows_are_labelled_searchable_and_entered():
     it by that name, and Open shell enters it with its own tool."""
     _gtk_or_skip()
     from gi.repository import Gtk
-    from docker_console.page import DockerConsolePage
+    from cassa.page import DockerConsolePage
 
     opened = []
     ctx = _gtk_ctx()

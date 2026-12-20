@@ -1,4 +1,4 @@
-"""``python -m docker_console`` / ``docker-console`` entry point."""
+"""``python -m cassa`` / ``cassa`` entry point."""
 
 from __future__ import annotations
 

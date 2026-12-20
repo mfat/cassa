@@ -9,7 +9,7 @@ from dataclasses import dataclass
 class CommandResult:
     """Outcome of a captured command. ``exit_code == -1`` means the command
     could not be launched at all (transport error / timeout). Duck-compatible
-    with what :class:`docker_console.client.DockerClient` reads
+    with what :class:`cassa.client.DockerClient` reads
     (``.exit_code`` / ``.stdout`` / ``.stderr``)."""
 
     exit_code: int

@@ -2,7 +2,7 @@
 
 import os
 
-from docker_console.settings import Settings
+from cassa.settings import Settings
 
 
 def test_get_default_and_set_roundtrip(tmp_path):
@@ -35,3 +35,20 @@ def test_corrupt_file_starts_fresh(tmp_path):
     assert s.get("anything", "d") == "d"
     s.set("ok", 1)  # still writable
     assert Settings(path).get("ok") == 1
+
+
+def test_settings_from_docker_console_are_brought_along(tmp_path, monkeypatch):
+    import json
+
+    from cassa import settings as settings_mod
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    old = tmp_path / "docker-console" / "settings.json"
+    old.parent.mkdir()
+    old.write_text(json.dumps({"hosts": [{"name": "web", "host": "w"}]}))
+    s = settings_mod.Settings()
+    assert s.get("hosts") == [{"name": "web", "host": "w"}]
+    assert (tmp_path / "cassa" / "settings.json").is_file()
+    # Once copied, the new file wins over later changes to the old one.
+    old.write_text(json.dumps({"hosts": []}))
+    assert settings_mod.Settings().get("hosts") == [{"name": "web", "host": "w"}]

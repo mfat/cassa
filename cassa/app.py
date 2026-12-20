@@ -1,4 +1,4 @@
-"""Adw.Application bootstrap for Docker Console."""
+"""Adw.Application bootstrap for Cassa."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Gio, Adw  # noqa: E402
 
-APP_ID = "io.github.mfat.dockerconsole"
+APP_ID = "io.github.mfat.Cassa"
 
 
-class DockerConsoleApplication(Adw.Application):
+class CassaApplication(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID,
                          flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
@@ -28,11 +28,11 @@ class DockerConsoleApplication(Adw.Application):
             Gtk.IconTheme.get_for_display(display).add_search_path(icons_dir)
 
         if self._window is None:
-            from .window import DockerConsoleWindow
-            self._window = DockerConsoleWindow(self)
+            from .window import CassaWindow
+            self._window = CassaWindow(self)
         self._window.present()
 
 
 def main(argv=None) -> int:
     import sys
-    return DockerConsoleApplication().run(argv if argv is not None else sys.argv)
+    return CassaApplication().run(argv if argv is not None else sys.argv)

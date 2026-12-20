@@ -6,8 +6,8 @@ import shlex
 
 import pytest
 
-from docker_console import client as client_mod
-from docker_console.client import DockerClient, DockerError
+from cassa import client as client_mod
+from cassa.client import DockerClient, DockerError
 
 
 class FakeResult:
@@ -103,6 +103,6 @@ def test_compose_ls_degrades_to_table():
 
 def test_parse_ndjson_logs_bad_lines(caplog):
     client, _ = _recording_client(lambda c: FakeResult(stdout='{"ID":"1"}\nbroken\n'))
-    with caplog.at_level(logging.DEBUG, logger="docker_console.client"):
+    with caplog.at_level(logging.DEBUG, logger="cassa.client"):
         assert client.ps() == [{"ID": "1"}]
     assert any("parse" in r.message or "unparseable" in r.message for r in caplog.records)

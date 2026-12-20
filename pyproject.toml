@@ -3,7 +3,7 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "docker-console"
+name = "cassa"
 version = "0.1.0"
 description = "Docker/Podman manager for local and SSH hosts (GTK4/Adwaita)"
 readme = "README.md"
@@ -24,14 +24,14 @@ classifiers = [
 #   GTK 4, libadwaita >= 1.6, Vte 3.91. See README.
 
 [project.urls]
-Homepage = "https://github.com/mfat/docker-console"
-Issues = "https://github.com/mfat/docker-console/issues"
+Homepage = "https://github.com/mfat/cassa"
+Issues = "https://github.com/mfat/cassa/issues"
 
 [project.scripts]
-docker-console = "docker_console.__main__:main"
+cassa = "cassa.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["docker_console*"]
+include = ["cassa*"]
 
 [tool.setuptools.package-data]
-"docker_console" = ["resources/icons/*.svg"]
+"cassa" = ["resources/icons/*.svg"]

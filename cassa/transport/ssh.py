@@ -28,7 +28,7 @@ from .base import Transport
 def _control_dir() -> str:
     base = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
         os.path.expanduser("~"), ".cache")
-    path = os.path.join(base, "docker-console")
+    path = os.path.join(base, "cassa")
     os.makedirs(path, mode=0o700, exist_ok=True)
     return path
 

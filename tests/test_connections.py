@@ -1,7 +1,7 @@
 """Connection registry is seeded with a local connection."""
 
-from docker_console.connections import ConnectionRegistry, LOCAL_NICKNAME
-from docker_console.transport.local import LocalTransport
+from cassa.connections import ConnectionRegistry, LOCAL_NICKNAME
+from cassa.transport.local import LocalTransport
 
 
 def test_registry_seeded_with_local():
@@ -25,9 +25,9 @@ def test_unknown_connection_is_none():
 
 import pytest  # noqa: E402
 
-from docker_console.connections import HostSpec  # noqa: E402
-from docker_console.settings import Settings  # noqa: E402
-from docker_console.transport.ssh import SSHTransport  # noqa: E402
+from cassa.connections import HostSpec  # noqa: E402
+from cassa.settings import Settings  # noqa: E402
+from cassa.transport.ssh import SSHTransport  # noqa: E402
 
 
 def _nicks(reg):

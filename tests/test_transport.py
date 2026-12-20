@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from docker_console.transport.local import LocalTransport
-from docker_console.result import CommandResult
+from cassa.transport.local import LocalTransport
+from cassa.result import CommandResult
 
 
 def test_run_captures_exit_stdout_stderr(monkeypatch):
@@ -54,7 +54,7 @@ def test_run_oserror(monkeypatch):
 def test_local_stream_delivers_lines_and_exit_code():
     import threading
 
-    from docker_console.transport.local import LocalTransport
+    from cassa.transport.local import LocalTransport
 
     lines, codes, done = [], [], threading.Event()
 
@@ -76,14 +76,14 @@ def test_local_stream_delivers_lines_and_exit_code():
 
 
 def test_local_run_passes_stdin():
-    from docker_console.transport.local import LocalTransport
+    from cassa.transport.local import LocalTransport
 
     res = LocalTransport().run("cat", input="pw\n")
     assert (res.exit_code, res.stdout) == (0, "pw\n")
 
 
 def test_ssh_argv_shares_a_connection_and_never_prompts():
-    from docker_console.transport.ssh import SSHTransport
+    from cassa.transport.ssh import SSHTransport
 
     t = SSHTransport("web.example", user="deploy", port=2222, key_file="/k")
     argv = t.command_argv("docker ps")
@@ -99,7 +99,7 @@ def test_ssh_argv_shares_a_connection_and_never_prompts():
 
 
 def test_ssh_defaults_omit_port_and_user():
-    from docker_console.transport.ssh import SSHTransport
+    from cassa.transport.ssh import SSHTransport
 
     argv = SSHTransport("h").command_argv("true")
     assert "-p" not in argv and "-l" not in argv and "-i" not in argv

@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Docker Console
+Name=Cassa
 GenericName=Container Manager
 Comment=Manage Docker/Podman containers, images, volumes and Compose projects
-Exec=docker-console
-Icon=io.github.mfat.dockerconsole
+Exec=cassa
+Icon=io.github.mfat.Cassa
 Terminal=false
 Categories=Development;System;Utility;
-Keywords=docker;podman;container;compose;
+Keywords=docker;podman;container;compose;ssh;
 StartupNotify=true

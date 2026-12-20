@@ -1,14 +1,14 @@
-# Docker Console
+# Cassa
 
 A Docker/Podman manager for the GNOME desktop — GTK4 + libadwaita.
 Point it at the Docker (or Podman) daemon on your machine and manage containers,
 images, volumes, networks, and Compose projects from a clean native UI.
 
-> Extracted from the Docker Console feature originally built inside
+> Grew out of the Docker Console feature in
 > [sshpilot](https://github.com/mfat/sshpilot). Also manages **remote hosts over
 > SSH** — see *Remote hosts* below.
 
-![Docker Console — Containers](screenshots/containers.png)
+![Cassa — Containers](screenshots/containers.png)
 
 ## Features
 
@@ -61,9 +61,9 @@ sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91
 ```sh
 ./run.py
 # or
-python3 -m docker_console
+python3 -m cassa
 # or, after `pip install .`:
-docker-console
+cassa
 ```
 
 If your user isn't in the `docker` group, turn on **sudo** in the host menu. If

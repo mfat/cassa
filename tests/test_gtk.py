@@ -19,16 +19,16 @@ def _gtk_or_skip():
 
 
 def _ctx(tmp_path):
-    from docker_console.connections import ConnectionRegistry
-    from docker_console.context import AppContext
-    from docker_console.settings import Settings
+    from cassa.connections import ConnectionRegistry
+    from cassa.context import AppContext
+    from cassa.settings import Settings
     return AppContext(ConnectionRegistry(), Settings(str(tmp_path / "s.json")))
 
 
 def test_page_builds_for_local_host(tmp_path):
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
-    from docker_console.connections import LOCAL_NICKNAME
+    from cassa.page import DockerConsolePage
+    from cassa.connections import LOCAL_NICKNAME
 
     page = DockerConsolePage(_ctx(tmp_path), initial_host=LOCAL_NICKNAME)
     names = []
@@ -47,8 +47,8 @@ def test_page_builds_for_local_host(tmp_path):
 def test_local_streams_and_commands_route_through_local_transport(tmp_path):
     """The page's local runner reaches the registry's local transport."""
     _gtk_or_skip()
-    from docker_console.page import DockerConsolePage
-    from docker_console.connections import LOCAL_NICKNAME
+    from cassa.page import DockerConsolePage
+    from cassa.connections import LOCAL_NICKNAME
 
     page = DockerConsolePage(_ctx(tmp_path), initial_host=LOCAL_NICKNAME)
     run = page._run_command_for(LOCAL_NICKNAME)

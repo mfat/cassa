@@ -499,7 +499,7 @@ def describe_docker_failure(text: str) -> str:
         name = runtime_missing.group(1).capitalize() if runtime_missing else "Docker"
         return _("{runtime} isn't installed on this host").format(runtime=name)
     if DockerClient.is_missing_socket_error(text):
-        return _("Docker's socket wasn't found — set it in Docker Console settings")
+        return _("Docker's socket wasn't found — set it in Settings")
     if "permission denied" in low and ("docker.sock" in low or "dial unix" in low):
         return _(
             "Permission denied talking to Docker — needs sudo or the docker group"
@@ -663,7 +663,7 @@ def error_text(err: Exception) -> str:
         msg += _(
             "\n\nNo Docker daemon socket at that address. If Docker runs "
             "rootless or listens elsewhere, set its socket for this host in "
-            "Docker Console settings (the gear button above)."
+            "Settings (the gear button above)."
         )
     return msg
 

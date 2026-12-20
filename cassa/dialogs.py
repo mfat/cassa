@@ -1031,7 +1031,7 @@ class DockerConsoleSettingsDialog(_DialogBase):
                  detected_docker_host: str = "",
                  on_docker_host_changed: Optional[Callable[[str], None]] = None,
                  ) -> None:
-        super().__init__(parent, _("Docker Console Settings"), width=420, height=520)
+        super().__init__(parent, _("Settings"), width=420, height=520)
         close = Gtk.Button(icon_name="sshpilot-close-symbolic")
         close.set_tooltip_text(_("Close"))
         close.connect("clicked", lambda _b: self.close())

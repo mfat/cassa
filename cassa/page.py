@@ -761,7 +761,7 @@ class DockerConsolePage(
         w.add_row_menu_to(menu, [
             (_("Live stats in a terminal"), self._open_live_stats),
             (_("Clean up…"), self._system_prune),
-            (_("Docker Console settings"), self._open_settings),
+            (_("Settings"), self._open_settings),
         ])
         bar.append(menu)
         return bar
@@ -1221,7 +1221,7 @@ class DockerConsolePage(
             username=getattr(details, "username", None),
             heading=_("SSH password required"),
             body=_("“{name}” uses password authentication.\n\n"
-                   "Enter the SSH login password to open Docker Console:").format(name=nickname),
+                   "Enter the SSH login password to open Cassa:").format(name=nickname),
             allow_store=True,
             on_store=_store_if_consented,
         )
@@ -1280,7 +1280,7 @@ class DockerConsolePage(
                 _("SSH password required — click Refresh to retry"),
             )
         self._set_host_state("bad")
-        self._toast(_("SSH password required to open Docker Console."))
+        self._toast(_("SSH password required to open Cassa."))
 
     def _manual_refresh(self) -> None:
         # The Refresh button always re-runs the full host load (probe →

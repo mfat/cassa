@@ -3,7 +3,7 @@
 A transport knows how to run a captured command, stream a long-lived one line
 by line, and open an interactive terminal for one. The local transport runs on
 this machine; a future SSH transport runs on a remote host over the same
-interface (see ``ssh.py``). The UI and :class:`docker_console.client.DockerClient`
+interface (see ``ssh.py``). The UI and :class:`cassa.client.DockerClient`
 never care which one they're talking to.
 """
 

@@ -1,4 +1,4 @@
-"""Main application window: a tabbed shell hosting the Docker Console page plus
+"""Main application window: a tabbed shell hosting the Docker Console page (the container manager) plus
 any interactive terminal tabs, with a toast overlay for notifications."""
 
 from __future__ import annotations
@@ -17,12 +17,12 @@ from .page import DockerConsolePage
 from .settings import Settings
 
 
-class DockerConsoleWindow(Adw.ApplicationWindow):
+class CassaWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application,
                  registry: Optional[ConnectionRegistry] = None,
                  settings: Optional[Settings] = None) -> None:
         super().__init__(application=application)
-        self.set_title("Docker Console")
+        self.set_title("Cassa")
         self.set_default_size(1000, 680)
 
         self._settings = settings or Settings()
@@ -34,7 +34,7 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         tab_bar = Adw.TabBar(view=self._tab_view, autohide=True)
 
         header = Adw.HeaderBar()
-        header.set_title_widget(Adw.WindowTitle(title="Docker Console", subtitle=""))
+        header.set_title_widget(Adw.WindowTitle(title="Cassa", subtitle=""))
 
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
@@ -52,7 +52,7 @@ class DockerConsoleWindow(Adw.ApplicationWindow):
         page = DockerConsolePage(self.ctx, initial_host=None)
         self.page = page
         self._page_tab = self._tab_view.append(page)
-        self._page_tab.set_title("Docker Console")
+        self._page_tab.set_title("Cassa")
         self._page_tab.set_icon(Gio.ThemedIcon.new("brand-docker-symbolic"))
 
     # -- terminal tabs ----------------------------------------------------

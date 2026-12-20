@@ -3,7 +3,7 @@
 The UI reads/writes a handful of flat keys (``controlmaster``,
 ``refresh_interval``, ``last_host``, and per-connection ``sudo:<nick>`` /
 ``runtime:<nick>`` / ``runtime_mode:<nick>``). We persist them to a single JSON
-file under ``$XDG_CONFIG_HOME/docker-console/settings.json`` and write on every
+file under ``$XDG_CONFIG_HOME/cassa/settings.json`` and write on every
 change — small data, no need for GSettings/dconf.
 """
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,17 @@ logger = logging.getLogger(__name__)
 
 def _config_path() -> str:
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "docker-console", "settings.json")
+    path = os.path.join(base, "cassa", "settings.json")
+    # The app was called Docker Console: bring its settings (saved SSH hosts,
+    # per-host sudo/runtime choices) along the first time.
+    old = os.path.join(base, "docker-console", "settings.json")
+    if not os.path.exists(path) and os.path.isfile(old):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            shutil.copyfile(old, path)
+        except OSError:
+            logger.warning("could not copy settings from %s", old, exc_info=True)
+    return path
 
 
 class Settings:

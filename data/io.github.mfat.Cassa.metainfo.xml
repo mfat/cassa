@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.mfat.dockerconsole</id>
+  <id>io.github.mfat.Cassa</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>Docker Console</name>
+  <name>Cassa</name>
   <summary>Manage Docker and Podman, locally or over SSH</summary>
   <description>
     <p>
-      Docker Console is a native GTK4/Adwaita manager for the Docker or Podman
-      daemon on your machine. Manage containers, images, volumes, networks and
+      Cassa is a native GTK4/Adwaita manager for Docker or Podman, on your
+      machine or on remote hosts over SSH. Manage containers, images, volumes, networks and
       Compose projects: start/stop/restart, inspect, create containers, follow
       logs, open an interactive shell, watch live stats, and prune unused data.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.mfat.dockerconsole.desktop</launchable>
-  <url type="homepage">https://github.com/mfat/docker-console</url>
-  <url type="bugtracker">https://github.com/mfat/docker-console/issues</url>
+  <launchable type="desktop-id">io.github.mfat.Cassa.desktop</launchable>
+  <url type="homepage">https://github.com/mfat/cassa</url>
+  <url type="bugtracker">https://github.com/mfat/cassa/issues</url>
   <developer id="io.github.mfat">
     <name>Mehdi</name>
   </developer>

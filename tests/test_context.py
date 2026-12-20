@@ -2,10 +2,10 @@
 
 import types
 
-from docker_console.connections import ConnectionRegistry, Connection
-from docker_console.context import AppContext
-from docker_console.result import CommandResult
-from docker_console.settings import Settings
+from cassa.connections import ConnectionRegistry, Connection
+from cassa.context import AppContext
+from cassa.result import CommandResult
+from cassa.settings import Settings
 
 
 class _FakeTransport:
