@@ -115,7 +115,7 @@ jobs:
             gir1.2-secret-1 gir1.2-glib-2.0 gir1.2-girepository-2.0 gir1.2-freedesktop \
             meson ninja-build pkgconf gcc libgtk-4-dev gobject-introspection \
             libgirepository1.0-dev patchelf adwaita-icon-theme hicolor-icon-theme \
-            libglib2.0-bin gdk-pixbuf2.0-bin desktop-file-utils appstream \
+            libglib2.0-bin gdk-pixbuf2.0-bin librsvg2-common desktop-file-utils appstream \
             zsync file curl ca-certificates xvfb xauth
       - name: Build
         run: xvfb-run -a packaging/appimage/build-appimage.sh "" dist

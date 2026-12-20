@@ -238,6 +238,9 @@ SYS_LIBDIR=$(dirname "$(resolve_soname libglib-2.0.so.0)")
 [ -d "$SYS_LIBDIR" ] || die "could not locate the system library directory"
 
 log "Bundling gdk-pixbuf loaders and GIO modules"
+# The SVG loader (librsvg) draws Cassa's icons, and the .DirIcon below.
+ls "$SYS_LIBDIR"/gdk-pixbuf-2.0/2.10.0/loaders/*svg* >/dev/null 2>&1 \
+    || die "no SVG gdk-pixbuf loader (install librsvg2-common)"
 cp -a "$SYS_LIBDIR/gdk-pixbuf-2.0/2.10.0/loaders/." "$PIXBUF_DIR/loaders/"
 for module in "$SYS_LIBDIR"/gio/modules/*.so; do
     [ -e "$module" ] && cp -a "$module" "$LIBDIR/gio/modules/"
