@@ -1,5 +1,5 @@
 project('cassa',
-  version: '0.3.0',  # keep in sync with cassa/__init__.py and pyproject.toml
+  version: '0.3.1',  # keep in sync with cassa/__init__.py and pyproject.toml
   license: 'GPL-3.0-or-later',
   meson_version: '>= 0.59.0',
 )

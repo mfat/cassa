@@ -6,6 +6,12 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+- New app icon: a blue crate
+- Releases no longer include debug-symbol packages, and the AUR package
+  updates itself
+
 ## [0.3.0] - 2026-12-21
 
 - SSH hosts can log in with a password: Cassa asks once per session and can

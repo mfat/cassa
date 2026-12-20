@@ -53,6 +53,14 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.1" date="2026-12-21">
+      <description>
+        <ul>
+          <li>New app icon: a blue crate</li>
+          <li>Releases no longer include debug-symbol packages, and the AUR package updates itself</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-21">
       <description>
         <ul>

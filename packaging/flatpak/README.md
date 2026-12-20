@@ -38,7 +38,7 @@ the release tag:
     sources:
       - type: git
         url: https://github.com/mfat/cassa.git
-        tag: v0.3.0
+        tag: v0.3.1
         commit: <the tag's commit>
 ```
 
