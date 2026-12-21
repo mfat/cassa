@@ -14,28 +14,18 @@ images, volumes, networks, and Compose projects from a clean native UI.
 
 ## Features
 
-- **Containers** — a table grouped by Compose stack (collapsible, with a stack
-  filter) and a status filter (All / Running / Problems / Stopped); health and
-  exit-code badges, published ports as clickable links, live CPU/memory bars.
-  Start/stop/restart/pause/kill/remove, multi-select for bulk actions, and a
-  **side panel** with details, logs and stats for the selected container.
-  **Create** containers (image, ports, volumes, env, network, `-i`/`-t`, user,
-  memory/CPU limits), open a **shell**, manage a container's networks.
-  Toolbox and Distrobox containers are labelled and entered with their own tool.
-- **Logs** — per-container or whole-stack, with follow, search, errors-only,
-  timestamps, copy and save; very long lines are cut.
-- **Stacks (Compose)** — start a **new stack** from a compose file, up
-  (split button with “Deploy with Options”), redeploy,
-  start/stop/restart, per-service breakdown, view and **edit** the compose
-  files (passwords are kept out of saved files), tear down.
-- **Images** — a table with “Used by” counts, In use / Unused / **Updates**
-  filters (checks registries for newer images), pull, history, remove, prune.
-- **Volumes / Networks** — tables with in-use filters, inspect and remove; a
-  read-only volume file browser; connect containers to networks.
-- Disk-usage summary, pausable auto-refresh with a configurable interval,
-  optional `sudo` (asks for the password once and answers later prompts for
-  you), docker/podman runtime override, and a per-host `DOCKER_HOST` setting
-  (a rootless daemon's socket is found automatically).
+- **Containers:** start, stop and remove containers, with live CPU, memory
+  and health. Open a shell or create a new one.
+- **Stacks:** deploy a stack from a compose file, start, stop, redeploy or
+  tear it down, and edit its compose file in place.
+- **Logs:** live logs for one container or a whole stack, with search and an
+  errors-only view.
+- **Images, volumes and networks:** see what's in use, clean up what isn't,
+  check images for updates and browse volume files.
+- **Local or remote:** Docker or Podman on your machine, or on any host over
+  SSH (with a key or a password).
+- **Built for GNOME:** a native GTK 4 and libadwaita app, in light or dark
+  style to match your desktop.
 
 Interactive/streamed commands (`exec -it`, `logs -f`, `pull`, `compose up`)
 open in a terminal tab. The terminal is
