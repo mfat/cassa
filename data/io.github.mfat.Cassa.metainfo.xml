@@ -53,6 +53,17 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-21">
+      <description>
+        <ul>
+          <li>New Stack: start a Compose stack from a compose file (picked on this computer, or by its path on an SSH host)</li>
+          <li>The Containers page&#x27;s New button also offers a stack from a compose file</li>
+          <li>The main tab no longer shows a close button that did nothing (with a terminal tab open)</li>
+          <li>The first container no longer shows as selected after a refresh when nothing was clicked</li>
+          <li>&quot;Up with options&quot; is now &quot;Deploy with Options&quot;, and its window &quot;Deploy Stack&quot;</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-21">
       <description>
         <ul>

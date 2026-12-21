@@ -6,6 +6,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 - New Stack: start a Compose stack from a compose file (picked on this
   computer, or by its path on an SSH host)
 - The Containers page's New button also offers a stack from a compose file

@@ -7,7 +7,7 @@
 %global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
 
 Name:           cassa
-Version:        %{?version}%{!?version:0.4.0}
+Version:        %{?version}%{!?version:0.5.0}
 Release:        1%{?dist}
 Summary:        Manage Docker and Podman containers, locally or over SSH
 # GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
@@ -84,6 +84,13 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
 
 %changelog
+* Mon Dec 21 2026 mFat <mah.fat@gmail.com> - 0.5.0-1
+- New Stack: start a Compose stack from a compose file (picked on this computer, or by its path on an SSH host)
+- The Containers page's New button also offers a stack from a compose file
+- The main tab no longer shows a close button that did nothing (with a terminal tab open)
+- The first container no longer shows as selected after a refresh when nothing was clicked
+- "Up with options" is now "Deploy with Options", and its window "Deploy Stack"
+
 * Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.4.0-1
 - Main menu with Settings (Ctrl+,) and About Cassa
 - Narrow windows: the section tabs move to a row of their own, and below about 960 px a container's details replace the list; the window now fits in 680 px (it needed about 1165)

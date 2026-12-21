@@ -1,3 +1,17 @@
+cassa (0.5.0) unstable; urgency=medium
+
+  * New Stack: start a Compose stack from a compose file (picked on this
+    computer, or by its path on an SSH host)
+  * The Containers page's New button also offers a stack from a compose file
+  * The main tab no longer shows a close button that did nothing (with a
+    terminal tab open)
+  * The first container no longer shows as selected after a refresh when
+    nothing was clicked
+  * "Up with options" is now "Deploy with Options", and its window "Deploy
+    Stack"
+
+ -- mFat <mah.fat@gmail.com>  Mon, 21 Dec 2026 12:00:00 +0000
+
 cassa (0.4.0) unstable; urgency=medium
 
   * Main menu with Settings (Ctrl+,) and About Cassa
