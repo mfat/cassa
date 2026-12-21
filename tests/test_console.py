@@ -3570,3 +3570,62 @@ def test_compact_layout_panel_takes_the_list_place():
     page.set_layout(True, compact=False)
     assert page._containers_column.get_visible()
     assert not any(wd.get_visible() for wd in page._col_groups["actions"].get_widgets())
+
+
+def test_new_stack_runs_compose_up_on_the_picked_file():
+    """A new stack is brought up from its file alone: Compose names the
+    project after the folder, as when run there."""
+    client, _ = _recording_client(None)
+    assert client.compose_up_command(["/srv/my app/compose.yaml"], None) == (
+        "docker compose -f '/srv/my app/compose.yaml' up -d")
+
+
+def test_new_stack_host_path_for_flatpak_document_portal(monkeypatch):
+    from cassa.tab_compose import ComposeTabMixin
+
+    # Not a portal path: unchanged.
+    assert ComposeTabMixin._host_path("/home/u/app/compose.yaml") == \
+        "/home/u/app/compose.yaml"
+
+    class Reply:
+        def __init__(self, value):
+            self._value = value
+
+        def unpack(self):
+            return (self._value,)
+
+    class Bus:
+        def __init__(self, value):
+            self.value = value
+
+        def call_sync(self, *a, **k):
+            return Reply(self.value)
+
+    from gi.repository import Gio
+    monkeypatch.setattr(Gio, "bus_get_sync", lambda *a: Bus(
+        {"abc123": list(b"/home/u/app/compose.yaml\0")}))
+    assert ComposeTabMixin._host_path("/run/flatpak/doc/abc123/compose.yaml") == \
+        "/home/u/app/compose.yaml"
+    # No answer from the portal: the host's own path to the portal copy.
+    monkeypatch.setattr(Gio, "bus_get_sync", lambda *a: Bus({}))
+    import os
+    assert ComposeTabMixin._host_path("/run/flatpak/doc/abc123/compose.yaml") == \
+        f"/run/user/{os.getuid()}/doc/abc123/compose.yaml"
+
+
+def test_new_stack_on_ssh_host_asks_for_the_remote_path(monkeypatch):
+    _gtk_or_skip()
+    import cassa.tab_compose as tc
+    from cassa.page import DockerConsolePage
+
+    page = DockerConsolePage(_gtk_ctx(), initial_host="web")
+    asked = {}
+    monkeypatch.setattr(tc, "prompt_text",
+                        lambda parent, heading, body, placeholder, ok, on_ok:
+                        asked.update(body=body, on_ok=on_ok))
+    deployed = []
+    monkeypatch.setattr(page, "_deploy_compose_file", deployed.append)
+    page._new_stack()
+    assert "web" in asked["body"]
+    asked["on_ok"]("  /srv/app/compose.yaml ")
+    assert deployed == ["/srv/app/compose.yaml"]

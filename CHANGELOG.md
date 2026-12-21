@@ -6,6 +6,9 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+- New Stack: start a Compose stack from a compose file (picked on this
+  computer, or by its path on an SSH host)
+
 ## [0.4.0] - 2026-12-21
 
 - Main menu with Settings (Ctrl+,) and About Cassa

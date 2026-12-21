@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from typing import List, Optional
 
 import gi
@@ -11,7 +13,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .client import DockerClient  # noqa: E402
-from .dialogs import ComposeFileDialog, ComposeUpDialog, TextViewDialog  # noqa: E402
+from .dialogs import (  # noqa: E402
+    ComposeFileDialog, ComposeUpDialog, TextViewDialog, prompt_text)
 from . import widgets as w  # noqa: E402
 
 from gettext import gettext as _  # noqa: E402
@@ -22,7 +25,17 @@ class ComposeTabMixin:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._compose_search = w.filter_entry(
             _("Filter by project name / status…"), self._filter_compose)
-        box.append(self._compose_search)
+        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        toolbar.append(self._compose_search)
+        new_stack = Gtk.Button()
+        new_stack.set_child(Adw.ButtonContent(icon_name="cassa-list-add-symbolic",
+                                              label=_("New Stack")))
+        new_stack.set_tooltip_text(
+            _("Start a stack from a compose file (compose up -d)"))
+        new_stack.add_css_class("suggested-action")
+        new_stack.connect("clicked", lambda _b: self._new_stack())
+        toolbar.append(new_stack)
+        box.append(toolbar)
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_vexpand(True)
@@ -206,6 +219,86 @@ class ComposeTabMixin:
                                              self._refresh_compose),
         )
 
+    # --- a new stack from a compose file ---------------------------------
+    def _new_stack(self) -> None:
+        """Pick a compose file and bring its stack up. Compose runs on the
+        host, so on an SSH host the file is named by its path there; on this
+        computer it is picked in a file dialog."""
+        nick = self._current_nickname()
+        if not nick:
+            return
+        if not self._is_local(nick):
+            prompt_text(
+                self._window(), _("New Stack"),
+                _("Path of the compose file on {host}. Its folder is the "
+                  "project folder, as when running compose up there.").format(
+                      host=self._host_display_name(nick)),
+                "/srv/app/compose.yaml", _("Next"),
+                lambda path: self._deploy_compose_file(path.strip()))
+            return
+
+        dialog = Gtk.FileDialog(title=_("Choose a Compose File"), modal=True)
+        yaml = Gtk.FileFilter()
+        yaml.set_name(_("Compose files"))
+        for pattern in ("*.yml", "*.yaml"):
+            yaml.add_pattern(pattern)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(yaml)
+        dialog.set_filters(filters)
+        dialog.set_default_filter(yaml)
+
+        def done(dlg: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                picked = dlg.open_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            path = picked.get_path() if picked is not None else None
+            if path:
+                self._deploy_compose_file(self._host_path(path))
+
+        dialog.open(self._window(), None, done)
+
+    @staticmethod
+    def _host_path(path: str) -> str:
+        """The host's path for a file picked in the Flatpak sandbox.
+
+        Outside the folders the sandbox can see, the file dialog hands back
+        a document-portal copy holding that one file: Compose on the host
+        would miss the .env and build folders next to it. The documents
+        portal knows the real path; without its answer the portal path
+        (which the host can open) is used."""
+        m = re.match(r"^/run/(?:flatpak|user/\d+)/doc/([^/]+)/", path)
+        if not m:
+            return path
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            reply = bus.call_sync(
+                "org.freedesktop.portal.Documents",
+                "/org/freedesktop/portal/documents",
+                "org.freedesktop.portal.Documents", "GetHostPaths",
+                GLib.Variant("(as)", ([m.group(1)],)),
+                GLib.VariantType("(a{say})"), Gio.DBusCallFlags.NONE, 5000, None)
+            raw = reply.unpack()[0].get(m.group(1))
+            if raw:
+                return bytes(raw).rstrip(b"\0").decode()
+        except (GLib.Error, UnicodeDecodeError):
+            pass
+        # The host sees the same portal copy under /run/user/<uid>/doc.
+        return re.sub(r"^/run/flatpak/doc/", f"/run/user/{os.getuid()}/doc/", path)
+
+    def _deploy_compose_file(self, path: str) -> None:
+        """Open "Up with options" for the stack in *path*. Compose names the
+        project after its folder, as it does when run there."""
+        if not path:
+            return
+        folder = os.path.basename(os.path.dirname(path.rstrip("/"))) or path
+        ComposeUpDialog(
+            self._window(), folder,
+            lambda force, argv, pull: self._compose_up(
+                None, [path], force_recreate=force, extra_args=argv,
+                pull=pull, title_name=folder),
+        ).present()
+
     def _compose_up_with_options(self, project: str, config_files: List[str]) -> None:
         if not config_files:
             self._toast(_("No compose file path for this project"))
@@ -218,9 +311,10 @@ class ComposeTabMixin:
             pull=self._project_has_updates(project),
         ).present()
 
-    def _compose_up(self, project: str, config_files: List[str], *,
+    def _compose_up(self, project: Optional[str], config_files: List[str], *,
                     force_recreate: bool = False, pull: bool = False,
-                    extra_args: Optional[List[str]] = None) -> None:
+                    extra_args: Optional[List[str]] = None,
+                    title_name: Optional[str] = None) -> None:
         client = self._client()
         nick = self._current_nickname()
         if client is None or not nick:
@@ -233,10 +327,14 @@ class ComposeTabMixin:
             client.compose_up_command(config_files, project,
                                       force_recreate=force_recreate, pull=pull,
                                       extra_args=extra_args or ()),
-            title=_("compose up: {project}").format(project=project),
+            title=_("compose up: {project}").format(
+                project=title_name or project),
         )
         if not ok:
             self._toast(_("Could not start compose up"))
+        elif project is None:
+            # A new stack: list it once compose has had a moment to create it.
+            GLib.timeout_add_seconds(3, lambda: self._refresh_compose() and False)
 
     def _compose_down(self, project: str) -> None:
         client = self._client()

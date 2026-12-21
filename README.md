@@ -23,7 +23,8 @@ images, volumes, networks, and Compose projects from a clean native UI.
   Toolbox and Distrobox containers are labelled and entered with their own tool.
 - **Logs** — per-container or whole-stack, with follow, search, errors-only,
   timestamps, copy and save; very long lines are cut.
-- **Stacks (Compose)** — up (split button with “Up with options”), redeploy,
+- **Stacks (Compose)** — start a **new stack** from a compose file, up
+  (split button with “Up with options”), redeploy,
   start/stop/restart, per-service breakdown, view and **edit** the compose
   files (passwords are kept out of saved files), tear down.
 - **Images** — a table with “Used by” counts, In use / Unused / **Updates**
