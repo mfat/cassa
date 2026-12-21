@@ -92,6 +92,7 @@ class DockerConsolePage(
         self._logs_raw: str = ""              # last snapshot, for search/errors-only
         self._selected_cid: Optional[str] = None
         self._selected_name: Optional[str] = None
+        self._selected_source = ""
         self._selection_gen = 0
         self._events_stream = None
         self._events_gen = 0
@@ -965,6 +966,10 @@ class DockerConsolePage(
         prev = self._selected_cid
         self._selected_cid = cid or None
         self._selected_name = name if cid else None
+        # Where it came from: only a row the user clicked ("containers") is
+        # shown selected in the list; a default ("auto") or the logs
+        # dialog's target isn't.
+        self._selected_source = source if cid else ""
         if prev != self._selected_cid:
             self._selection_gen += 1
             # Restart in-pane follow when the target changes while the logs

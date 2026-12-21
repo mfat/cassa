@@ -3648,3 +3648,26 @@ def test_new_button_offers_container_and_stack(monkeypatch):
     btn.activate_action("new.stack", None)
     btn.activate_action("new.container", None)
     assert called == ["container", "stack", "container"]
+
+
+def test_refresh_highlights_only_a_row_the_user_picked():
+    """The default logs target (first container) is not shown selected; a
+    row the user clicked stays selected across refreshes."""
+    _gtk_or_skip()
+    from cassa.page import DockerConsolePage
+
+    page = DockerConsolePage(_gtk_ctx(), initial_host="web")
+    _three_containers(page)
+    lst = page._containers_list
+    page._restore_container_selection()   # picks a default target
+    assert page._selected_cid
+    page._sync_containers_list()
+    page._restore_container_selection()
+    assert lst.get_selected_row() is None
+
+    lst.select_row(lst.get_row_at_index(1))  # a click
+    picked = page._selected_cid
+    page._sync_containers_list()
+    page._restore_container_selection()
+    row = lst.get_selected_row()
+    assert row is not None and row.get_child()._docker_cid == picked

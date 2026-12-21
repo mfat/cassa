@@ -11,6 +11,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 - The Containers page's New button also offers a stack from a compose file
 - The main tab no longer shows a close button that did nothing (with a
   terminal tab open)
+- The first container no longer shows as selected after a refresh when
+  nothing was clicked
 - "Up with options" is now "Deploy with Options", and its window "Deploy
   Stack"
 

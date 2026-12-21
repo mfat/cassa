@@ -504,7 +504,10 @@ class ContainersTabMixin:
             return
         for child in w.listbox_rows(self._containers_list):
             if getattr(child.get_child(), "_docker_cid", None) == cid:
-                self._containers_list.select_row(child)
+                # Highlight only a row the user picked: the default target
+                # (first container) used to look selected after a refresh.
+                if getattr(self, "_selected_source", "") == "containers":
+                    self._containers_list.select_row(child)
                 return
         # Selected container vanished — clear or pick first.
         if self._containers:
