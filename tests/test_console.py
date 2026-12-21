@@ -3629,3 +3629,22 @@ def test_new_stack_on_ssh_host_asks_for_the_remote_path(monkeypatch):
     assert "web" in asked["body"]
     asked["on_ok"]("  /srv/app/compose.yaml ")
     assert deployed == ["/srv/app/compose.yaml"]
+
+
+def test_new_button_offers_container_and_stack(monkeypatch):
+    _gtk_or_skip()
+    from cassa.page import DockerConsolePage
+
+    page = DockerConsolePage(_gtk_ctx(), initial_host="web")
+    called = []
+    monkeypatch.setattr(page, "_create_container", lambda: called.append("container"))
+    monkeypatch.setattr(page, "_new_stack", lambda: called.append("stack"))
+    btn = page._new_button
+    menu = btn.get_menu_model()
+    labels = [menu.get_item_attribute_value(i, "label", None).unpack()
+              for i in range(menu.get_n_items())]
+    assert labels == ["Container…", "Stack from Compose File…"]
+    btn.emit("clicked")
+    btn.activate_action("new.stack", None)
+    btn.activate_action("new.container", None)
+    assert called == ["container", "stack", "container"]

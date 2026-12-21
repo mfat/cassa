@@ -8,7 +8,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gdk, GLib, Gtk, Adw, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Adw, Pango  # noqa: E402
 
 from .compat import N_  # noqa: E402
 from .client import (  # noqa: E402
@@ -65,12 +65,27 @@ class ContainersTabMixin:
         self._container_search.set_hexpand(True)
         self._container_search.connect("search-changed", self._on_container_search)
         toolbar.append(self._container_search)
-        create = Gtk.Button()
+        # New: a click creates a container; the arrow also offers a whole
+        # stack from a compose file (the Stacks page's New Stack).
+        new_actions = Gio.SimpleActionGroup()
+        for action_name, method in (("container", "_create_container"),
+                                    ("stack", "_new_stack")):
+            action = Gio.SimpleAction.new(action_name, None)
+            action.connect("activate",
+                           lambda *_a, m=method: getattr(self, m)())
+            new_actions.add_action(action)
+        new_menu = Gio.Menu()
+        new_menu.append(_("Container…"), "new.container")
+        new_menu.append(_("Stack from Compose File…"), "new.stack")
+        create = Adw.SplitButton(menu_model=new_menu)
         create.set_child(Adw.ButtonContent(icon_name="cassa-list-add-symbolic",
                                            label=_("New")))
         create.set_tooltip_text(_("New container"))
+        create.set_dropdown_tooltip(_("New container or stack"))
         create.add_css_class("suggested-action")
+        create.insert_action_group("new", new_actions)
         create.connect("clicked", lambda _b: self._create_container())
+        self._new_button = create
         self._containers_bulk = w.BulkSelection([
             (_("Start"), lambda ids: self._bulk_lifecycle("start", ids), False),
             (_("Stop"), lambda ids: self._bulk_lifecycle("stop", ids), False),
