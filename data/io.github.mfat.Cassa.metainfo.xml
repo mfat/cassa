@@ -53,6 +53,14 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Light, dark or follow-system style, picked from the top of the main menu and remembered</li>
+          <li>The tab bar no longer shows a lone Cassa icon under the title bar; it appears only when a terminal tab is open</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-21">
       <description>
         <ul>

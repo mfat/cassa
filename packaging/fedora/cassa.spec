@@ -7,7 +7,7 @@
 %global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
 
 Name:           cassa
-Version:        %{?version}%{!?version:0.5.0}
+Version:        %{?version}%{!?version:0.6.0}
 Release:        1%{?dist}
 Summary:        Manage Docker and Podman containers, locally or over SSH
 # GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
@@ -84,6 +84,10 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
 
 %changelog
+* Mon Dec 21 2026 mFat <mah.fat@gmail.com> - 0.6.0-1
+- Light, dark or follow-system style, picked from the top of the main menu and remembered
+- The tab bar no longer shows a lone Cassa icon under the title bar; it appears only when a terminal tab is open
+
 * Mon Dec 21 2026 mFat <mah.fat@gmail.com> - 0.5.0-1
 - New Stack: start a Compose stack from a compose file (picked on this computer, or by its path on an SSH host)
 - The Containers page's New button also offers a stack from a compose file

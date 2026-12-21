@@ -6,6 +6,13 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
+- Light, dark or follow-system style, picked from the top of the main menu
+  and remembered
+- The tab bar no longer shows a lone Cassa icon under the title bar; it
+  appears only when a terminal tab is open
+
 ## [0.5.0] - 2026-12-21
 
 - New Stack: start a Compose stack from a compose file (picked on this
