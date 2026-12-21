@@ -9,6 +9,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 - New Stack: start a Compose stack from a compose file (picked on this
   computer, or by its path on an SSH host)
 - The Containers page's New button also offers a stack from a compose file
+- The main tab no longer shows a close button that did nothing (with a
+  terminal tab open)
 - "Up with options" is now "Deploy with Options", and its window "Deploy
   Stack"
 

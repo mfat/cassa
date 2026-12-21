@@ -68,6 +68,9 @@ class CassaWindow(Adw.ApplicationWindow):
         self._page_tab = self._tab_view.append(page)
         self._page_tab.set_title("Cassa")
         self._page_tab.set_icon(Gio.ThemedIcon.new("io.github.mfat.Cassa"))
+        # Pinned: it can't be closed, so its tab shows no close button (it
+        # had one that did nothing), and it stays first.
+        self._tab_view.set_page_pinned(self._page_tab, True)
 
         # Narrow windows get the page's narrow (or compact) layout. With
         # breakpoints the window's minimum size is set here, not by its
