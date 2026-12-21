@@ -1,7 +1,6 @@
 # Cassa
 
 
-DISCLAIMER: Claude Code was heavily used for development and testing. 
 
 A Docker/Podman manager for the GNOME desktop — GTK4 + libadwaita.
 Point it at the Docker (or Podman) daemon on your machine and manage containers,
@@ -12,7 +11,6 @@ images, volumes, networks, and Compose projects from a clean native UI.
 > SSH** — see *Remote hosts* below.
 
 <img width="1331" height="818" alt="Cassa" src="https://github.com/user-attachments/assets/b23304e3-eaa4-4f69-b79e-cf72c1a35599" />
-
 
 ## Features
 
@@ -170,3 +168,14 @@ host goes through an SSH port forward.
 ## License
 
 GPL-3.0-or-later.
+
+## AI disclosure
+
+The app was developed with Claude Code as a coding assistant. Involvement by area:
+
+Design (architecture, system design): Pair
+Implementation (production code): Generated
+Testing (tests, test plans, QA): Pair. Tests are largely generated; QA is done on real devices.
+Documentation (docs, changelogs, this post): Pair
+Review (code review): AI
+Deployment (CI/CD): Pair
