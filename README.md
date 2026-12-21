@@ -1,5 +1,8 @@
 # Cassa
 
+
+DISCLAIMER: Claude Code was heavily used for development and testing. 
+
 A Docker/Podman manager for the GNOME desktop — GTK4 + libadwaita.
 Point it at the Docker (or Podman) daemon on your machine and manage containers,
 images, volumes, networks, and Compose projects from a clean native UI.
