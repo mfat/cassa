@@ -35,8 +35,14 @@ class CassaWindow(Adw.ApplicationWindow):
         self.ctx = AppContext(self._registry, self._settings, window=self)
 
         self._tab_view = Adw.TabView()
-        # Only shown once a terminal tab joins the console page.
-        tab_bar = Adw.TabBar(view=self._tab_view, autohide=True)
+        # Only shown once a terminal tab joins the console page. Autohide
+        # can't do this: it never hides a bar with a pinned tab, and the
+        # console page is pinned, so the bar would always show its icon.
+        tab_bar = Adw.TabBar(view=self._tab_view, autohide=False,
+                             visible=False)
+        self._tab_view.connect(
+            "notify::n-pages",
+            lambda view, _p: tab_bar.set_visible(view.get_n_pages() > 1))
 
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title="Cassa", subtitle=""))
