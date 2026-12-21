@@ -89,7 +89,9 @@ Every release on GitHub carries ready-made packages (x86_64 and aarch64):
 - **Any distribution** — `cassa-<version>-linux-x86_64.AppImage`: make it
   executable and run it. It carries GTK and libadwaita itself, and updates
   through AppImageUpdate or Gear Lever.
-- **Flatpak** — see [packaging/flatpak](packaging/flatpak/README.md).
+- **Flatpak** — `cassa-<version>-x86_64.flatpak`:
+  `flatpak install --user ./cassa-*-x86_64.flatpak` (the GNOME runtime comes
+  from Flathub). Building it yourself: [packaging/flatpak](packaging/flatpak/README.md).
 
 Every package includes the gtkghostty terminal. In all of them Cassa drives
 the docker, podman and ssh installed on your system.

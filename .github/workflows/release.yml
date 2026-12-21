@@ -1,8 +1,8 @@
 # Build every package for a release and publish it.
 #
 # Push a tag made by scripts/bump-version.py (vX.Y.Z): this runs the tests,
-# builds the .deb, .rpm and AppImage for x86_64 and aarch64 and the Arch
-# package from the tag's tarball, and creates the GitHub release with the
+# builds the .deb, .rpm, AppImage and Flatpak bundle for x86_64 and aarch64
+# and the Arch package from the tag's tarball, and creates the GitHub release with the
 # CHANGELOG notes and all of them attached (plus the PKGBUILD and .SRCINFO,
 # checksum filled), and pushes that PKGBUILD and .SRCINFO to the AUR package
 # when the AUR_SSH_PRIVATE_KEY secret is set. Debug-symbol packages are left
@@ -167,9 +167,46 @@ jobs:
           name: arch
           path: dist/*
 
+  flatpak:
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          # The GNOME 51 SDK and the Zig extension come from Flathub.
+          flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse \
+            --force-clean --arch=${{ matrix.arch }} --repo=repo build \
+            packaging/flatpak/io.github.mfat.Cassa.yaml
+      - name: Bundle it
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' cassa/__init__.py)
+          # --runtime-repo: installing the bundle fetches the GNOME runtime
+          # from Flathub. The permissions are the manifest's finish-args.
+          flatpak build-bundle --arch=${{ matrix.arch }} \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "cassa-$version-${{ matrix.arch }}.flatpak" io.github.mfat.Cassa
+          echo "Permissions in the bundle:"; sed -n '/^\[Context\]/,/^$/p' build/metadata
+          ls -la *.flatpak
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: '*.flatpak'
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [deb, rpm, appimage, arch]
+    needs: [deb, rpm, appimage, arch, flatpak]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

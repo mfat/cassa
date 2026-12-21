@@ -15,6 +15,17 @@ libghostty-vt for the gtkghostty terminal:
 flatpak install flathub org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.ziglang//26.08
 ```
 
+Each release also carries a ready-made bundle for x86_64 and aarch64,
+built by the release workflow:
+
+```sh
+flatpak install --user ./cassa-<version>-x86_64.flatpak
+```
+
+It asks for the permissions in the manifest's `finish-args`: running
+docker/podman/ssh on the host (`org.freedesktop.Flatpak`), network (SSH port
+forwards), Wayland/X11 and GPU, and read-only `~/.ssh`.
+
 ## How it works in the sandbox
 
 The sandbox has no `docker`, `podman` or `ssh`, and no access to the Docker

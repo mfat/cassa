@@ -6,6 +6,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+- Releases include a Flatpak bundle (x86_64 and aarch64)
+
 ## [0.3.1] - 2026-12-21
 
 - New app icon: a blue crate

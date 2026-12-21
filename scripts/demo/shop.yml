@@ -1,0 +1,36 @@
+name: shop
+services:
+  shop-api:
+    build: ./shop-api
+    image: ghcr.io/acme/shop-api:2.4.1
+    container_name: shop-api
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+  shop-cache:
+    image: redis:7.4-alpine
+    container_name: shop-cache
+    restart: unless-stopped
+  shop-db:
+    image: postgres:17
+    container_name: shop-db
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: demo-only
+      POSTGRES_DB: shop
+    ports: ["127.0.0.1:5432:5432"]
+    restart: unless-stopped
+  shop-web:
+    image: nginx:1.27-alpine
+    container_name: shop-web
+    ports: ["127.0.0.1:8080:80"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
