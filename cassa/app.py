@@ -99,7 +99,7 @@ class CassaApplication(Adw.Application):
             application_name="Cassa",
             application_icon=APP_ID,
             version=__version__,
-            developer_name="Mehdi",
+            developer_name="mFat",
             comments=_("Manage Docker and Podman, locally or over SSH"),
             website="https://github.com/mfat/cassa",
             issue_url="https://github.com/mfat/cassa/issues",

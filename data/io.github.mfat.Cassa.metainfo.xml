@@ -32,7 +32,7 @@
   <url type="bugtracker">https://github.com/mfat/cassa/issues</url>
   <url type="vcs-browser">https://github.com/mfat/cassa</url>
   <developer id="io.github.mfat">
-    <name>Mehdi</name>
+    <name>mFat</name>
   </developer>
   <branding>
     <color type="primary" scheme_preference="light">#a8d1ff</color>

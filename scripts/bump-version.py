@@ -28,7 +28,7 @@ import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAINTAINER = "Mehdi <mah.fat@gmail.com>"
+MAINTAINER = "mFat <mah.fat@gmail.com>"
 
 
 def _sub(path: str, pattern: str, repl: str, *, count: int = 1) -> None:

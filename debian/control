@@ -1,7 +1,7 @@
 Source: cassa
 Section: admin
 Priority: optional
-Maintainer: Mehdi <mah.fat@gmail.com>
+Maintainer: mFat <mah.fat@gmail.com>
 Build-Depends: debhelper-compat (= 13),
                dh-python,
                python3-all,

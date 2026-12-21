@@ -9,7 +9,7 @@ description = "Docker/Podman manager for local and SSH hosts (GTK4/Adwaita)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "GPL-3.0-or-later" }
-authors = [{ name = "Mehdi" }]
+authors = [{ name = "mFat" }]
 dependencies = ["PyGObject"]
 classifiers = [
     "Environment :: X11 Applications :: GTK",
