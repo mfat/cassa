@@ -54,3 +54,31 @@ def test_local_streams_and_commands_route_through_local_transport(tmp_path):
     run = page._run_command_for(LOCAL_NICKNAME)
     res = run(LOCAL_NICKNAME, "printf %s \"$(cat)\"", input="hi")
     assert (res.exit_code, res.stdout) == (0, "hi")
+
+
+def test_style_switcher_applies_and_remembers_the_style(tmp_path):
+    _gtk_or_skip()
+    from gi.repository import Adw, GLib
+    from cassa.settings import Settings
+    from cassa.window import CassaWindow
+
+    settings = Settings(str(tmp_path / "s.json"))
+    settings.set("style", "dark")
+    app = Adw.Application(application_id="io.github.mfat.CassaTest")
+    win = CassaWindow(app, settings=settings)
+    manager = Adw.StyleManager.get_default()
+    try:
+        action = win.lookup_action("style")
+        assert action.get_state().get_string() == "dark"
+        assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_DARK
+
+        action.change_state(GLib.Variant("s", "light"))
+        assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_LIGHT
+        assert Settings(str(tmp_path / "s.json")).get("style") == "light"
+
+        action.change_state(GLib.Variant("s", "bogus"))
+        assert action.get_state().get_string() == "default"
+        assert manager.get_color_scheme() == Adw.ColorScheme.DEFAULT
+    finally:
+        manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
+        win.destroy()

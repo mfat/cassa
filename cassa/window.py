@@ -16,6 +16,7 @@ from .connections import ConnectionRegistry
 from .context import AppContext
 from .page import DockerConsolePage
 from .settings import Settings
+from .theme_selector import apply_style, create_style_switcher, normalize_style
 
 
 class CassaWindow(Adw.ApplicationWindow):
@@ -46,7 +47,21 @@ class CassaWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title="Cassa", subtitle=""))
+        # Light / dark / follow-system, remembered between runs.
+        style = normalize_style(self._settings.get("style", "default"))
+        apply_style(style)
+        style_action = Gio.SimpleAction.new_stateful(
+            "style", GLib.VariantType.new("s"), GLib.Variant("s", style))
+        style_action.connect("change-state", self._on_style_changed)
+        self.add_action(style_action)
+
         menu = Gio.Menu()
+        style_section = Gio.Menu()
+        style_item = Gio.MenuItem()
+        style_item.set_attribute_value("custom",
+                                       GLib.Variant("s", "style-switcher"))
+        style_section.append_item(style_item)
+        menu.append_section(None, style_section)
         section = Gio.Menu()
         section.append(_("_Settings"), "app.settings")
         section.append(_("_About Cassa"), "app.about")
@@ -54,6 +69,8 @@ class CassaWindow(Adw.ApplicationWindow):
         main_menu = Gtk.MenuButton(icon_name="cassa-open-menu-symbolic",
                                    menu_model=menu, primary=True)
         main_menu.set_tooltip_text(_("Main Menu"))
+        main_menu.get_popover().add_child(create_style_switcher(),
+                                          "style-switcher")
         header.pack_end(main_menu)
 
         toolbar = Adw.ToolbarView()
@@ -90,6 +107,13 @@ class CassaWindow(Adw.ApplicationWindow):
             bp.connect("apply", self._on_breakpoint, name, True)
             bp.connect("unapply", self._on_breakpoint, name, False)
             self.add_breakpoint(bp)
+
+    def _on_style_changed(self, action: Gio.SimpleAction,
+                          value: GLib.Variant) -> None:
+        style = normalize_style(value.get_string())
+        action.set_state(GLib.Variant("s", style))
+        apply_style(style)
+        self._settings.set("style", style)
 
     def _on_breakpoint(self, _bp: Adw.Breakpoint, name: str, on: bool) -> None:
         # Only one breakpoint applies at a time, so going from narrow to
