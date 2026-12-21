@@ -49,7 +49,7 @@ the release tag:
     sources:
       - type: git
         url: https://github.com/mfat/cassa.git
-        tag: v0.3.1
+        tag: v0.3.2
         commit: <the tag's commit>
 ```
 

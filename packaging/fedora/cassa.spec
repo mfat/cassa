@@ -7,7 +7,7 @@
 %global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
 
 Name:           cassa
-Version:        %{?version}%{!?version:0.3.1}
+Version:        %{?version}%{!?version:0.3.2}
 Release:        1%{?dist}
 Summary:        Manage Docker and Podman containers, locally or over SSH
 # GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
@@ -82,6 +82,9 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
 
 %changelog
+* Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.3.2-1
+- Releases include a Flatpak bundle (x86_64 and aarch64)
+
 * Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.3.1-1
 - New app icon: a blue crate
 - Releases no longer include debug-symbol packages, and the AUR package updates itself

@@ -53,6 +53,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.2" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Releases include a Flatpak bundle (x86_64 and aarch64)</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-21">
       <description>
         <ul>
