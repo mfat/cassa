@@ -984,10 +984,10 @@ class ComposeUpDialog(_DialogBase):
     def __init__(self, parent: Optional[Gtk.Window], project: str,
                  on_up: Callable[[bool, List[str], bool], None], *,
                  pull: bool = False) -> None:
-        super().__init__(parent, _("Up with options"), width=480, height=360)
+        super().__init__(parent, _("Deploy Stack"), width=480, height=360)
         self._on_up = on_up
 
-        up_btn = Gtk.Button(label=_("Run"))
+        up_btn = Gtk.Button(label=_("Deploy"))
         up_btn.add_css_class("suggested-action")
         up_btn.connect("clicked", self._on_up_clicked)
         self._header.pack_end(up_btn)

@@ -147,19 +147,19 @@ class ComposeTabMixin:
 
     def _compose_up_button(self, name: str, config_files: List[str]) -> Gtk.Widget:
         """Up as a split button: a click runs plain ``compose up -d``, the arrow
-        offers "Up with options…" (#1457) without adding another row button."""
+        offers "Deploy with Options…" (#1457) without adding another row button."""
         group = Gio.SimpleActionGroup()
         action = Gio.SimpleAction.new("up-options", None)
         action.connect("activate",
                        lambda *_a: self._compose_up_with_options(name, config_files))
         group.add_action(action)
         menu = Gio.Menu()
-        menu.append(_("Up with options…"), "compose.up-options")
+        menu.append(_("Deploy with Options…"), "compose.up-options")
 
         btn = Adw.SplitButton(icon_name="cassa-view-refresh-symbolic", menu_model=menu)
         btn.add_css_class("flat")
         btn.set_valign(Gtk.Align.CENTER)
-        btn.set_tooltip_text(_("Up / redeploy (compose up -d)"))
+        btn.set_tooltip_text(_("Deploy (compose up -d)"))
         btn.set_dropdown_tooltip(_("Options"))
         btn.insert_action_group("compose", group)
 
@@ -287,7 +287,7 @@ class ComposeTabMixin:
         return re.sub(r"^/run/flatpak/doc/", f"/run/user/{os.getuid()}/doc/", path)
 
     def _deploy_compose_file(self, path: str) -> None:
-        """Open "Up with options" for the stack in *path*. Compose names the
+        """Open "Deploy Stack" for the stack in *path*. Compose names the
         project after its folder, as it does when run there."""
         if not path:
             return

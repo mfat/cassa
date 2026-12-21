@@ -8,6 +8,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 - New Stack: start a Compose stack from a compose file (picked on this
   computer, or by its path on an SSH host)
+- "Up with options" is now "Deploy with Options", and its window "Deploy
+  Stack"
 
 ## [0.4.0] - 2026-12-21
 

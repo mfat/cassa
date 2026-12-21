@@ -24,7 +24,7 @@ images, volumes, networks, and Compose projects from a clean native UI.
 - **Logs** — per-container or whole-stack, with follow, search, errors-only,
   timestamps, copy and save; very long lines are cut.
 - **Stacks (Compose)** — start a **new stack** from a compose file, up
-  (split button with “Up with options”), redeploy,
+  (split button with “Deploy with Options”), redeploy,
   start/stop/restart, per-service breakdown, view and **edit** the compose
   files (passwords are kept out of saved files), tear down.
 - **Images** — a table with “Used by” counts, In use / Unused / **Updates**
