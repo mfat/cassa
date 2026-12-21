@@ -19,6 +19,11 @@ cassa/host_pty.py, host_pty_helper.py, private_gi.py
     Adapted from sshtune (GPL-3.0-or-later, same author), which took them
     from SSH Pilot.
 
+cassa/resources/icons/
+    Most icons are copied from the Adwaita icon theme by the GNOME Project
+    (https://gitlab.gnome.org/GNOME/adwaita-icon-theme), LGPL-3.0 or
+    CC-BY-SA-3.0, by scripts/update-icons.py.
+
 The Flatpak also builds libghostty-vt (https://lib.ghostty.org/vt/, MIT);
 its licence and third-party list are installed under
 /app/share/licenses/io.github.mfat.Cassa/libghostty-vt.

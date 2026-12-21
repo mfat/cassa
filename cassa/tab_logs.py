@@ -103,15 +103,15 @@ class LogsTabMixin:
         follow_term = Gtk.Button(label=_("Follow in terminal"))
         follow_term.connect("clicked", lambda _b: self._follow_logs_selected())
         actions.append(follow_term)
-        copy = Gtk.Button(icon_name="edit-copy-symbolic")
+        copy = Gtk.Button(icon_name="cassa-edit-copy-symbolic")
         copy.set_tooltip_text(_("Copy logs"))
         copy.connect("clicked", lambda _b: self._copy_logs())
         actions.append(copy)
-        save = Gtk.Button(icon_name="document-save-symbolic")
+        save = Gtk.Button(icon_name="cassa-document-save-symbolic")
         save.set_tooltip_text(_("Save logs…"))
         save.connect("clicked", lambda _b: self._save_logs())
         actions.append(save)
-        clear = Gtk.Button(icon_name="edit-clear-all-symbolic")
+        clear = Gtk.Button(icon_name="cassa-edit-clear-all-symbolic")
         clear.set_tooltip_text(_("Clear"))
         clear.connect("clicked", lambda _b: self._clear_logs())
         actions.append(clear)
@@ -137,11 +137,11 @@ class LogsTabMixin:
         self._logs_highlight_mode.connect("toggled", lambda _b: self._apply_log_filter())
         filters.append(self._logs_highlight_mode)
 
-        prev_btn = Gtk.Button(icon_name="go-up-symbolic")
+        prev_btn = Gtk.Button(icon_name="cassa-go-up-symbolic")
         prev_btn.set_tooltip_text(_("Previous match"))
         prev_btn.connect("clicked", lambda _b: self._logs_match_prev())
         filters.append(prev_btn)
-        next_btn = Gtk.Button(icon_name="go-down-symbolic")
+        next_btn = Gtk.Button(icon_name="cassa-go-down-symbolic")
         next_btn.set_tooltip_text(_("Next match"))
         next_btn.connect("clicked", lambda _b: self._logs_match_next())
         filters.append(next_btn)
@@ -216,6 +216,9 @@ class LogsTabMixin:
         if parent is not None:
             self._logs_window.set_transient_for(parent)
         self._logs_window.present()
+        # Start in the search box, not the first focusable control (the
+        # Tail spin, whose number was selected and changed on typing).
+        self._logs_window.set_focus(self._logs_search)
 
     def _open_container_logs(self, cid: str, name: str, *, follow: bool = False) -> None:
         """Open the logs dialog for ``cid`` (from a container row button)."""
@@ -232,6 +235,9 @@ class LogsTabMixin:
         if parent is not None:
             self._logs_window.set_transient_for(parent)
         self._logs_window.present()
+        # Start in the search box, not the first focusable control (the
+        # Tail spin, whose number was selected and changed on typing).
+        self._logs_window.set_focus(self._logs_search)
         if follow:
             if not self._logs_follow.get_active():
                 self._logs_follow.set_active(True)

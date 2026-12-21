@@ -217,14 +217,14 @@ class ListingsTabMixin:
         row.append(w.table_cell(cols, "used", self._VOL_USED,
                                 w.usage_label(text, kind or "unused")))
         actions = Gtk.Box(spacing=2, halign=Gtk.Align.END)
-        w.add_row_action(actions, "folder-open-symbolic", _("Browse files"),
+        w.add_row_action(actions, "cassa-folder-open-symbolic", _("Browse files"),
                          lambda n=name: self._browse_volume(n), refreshes=False)
-        w.add_row_action(actions, "info-outline-symbolic", _("Inspect"),
+        w.add_row_action(actions, "cassa-info-outline-symbolic", _("Inspect"),
                          lambda n=name: self._inspect_dialog(
                              lambda: self._client().volume_inspect(n),
                              _("Volume: {name}").format(name=n)),
                          refreshes=False)
-        w.add_row_action(actions, "user-trash-symbolic", _("Remove"),
+        w.add_row_action(actions, "cassa-user-trash-symbolic", _("Remove"),
                          lambda n=name: self._remove_volume(n))
         row.append(w.table_cell(cols, "actions", self._VOL_ACTIONS, actions))
         lrow = w.listbox_wrap(row, name, driver)
@@ -330,13 +330,13 @@ class ListingsTabMixin:
         row.append(w.table_cell(cols, "used", self._NET_USED,
                                 w.usage_label(text, kind or "unused")))
         actions = Gtk.Box(spacing=2, halign=Gtk.Align.END)
-        w.add_row_action(actions, "info-outline-symbolic", _("Inspect"),
+        w.add_row_action(actions, "cassa-info-outline-symbolic", _("Inspect"),
                          lambda nm=name: self._inspect_dialog(
                              lambda: self._client().network_inspect(nm),
                              _("Network: {name}").format(name=nm)),
                          refreshes=False)
         if name not in self._UNREMOVABLE_NETWORKS:
-            w.add_row_action(actions, "user-trash-symbolic", _("Remove"),
+            w.add_row_action(actions, "cassa-user-trash-symbolic", _("Remove"),
                              lambda nm=name: self._remove_network(nm))
         row.append(w.table_cell(cols, "actions", self._NET_ACTIONS, actions))
         sub_text = " · ".join(p for p in (driver, scope) if p)

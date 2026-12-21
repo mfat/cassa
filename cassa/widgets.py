@@ -60,6 +60,8 @@ button.docker-host-button:active { background-color: alpha(@accent_bg_color, 0.2
   box-shadow: 0 0 0 2px @window_bg_color;
 }
 .docker-topbar-divider { margin: 6px 2px; }
+/* Narrow windows: the section switcher has a row of its own; tighter tabs. */
+stackswitcher.narrow > button { padding-left: 6px; padding-right: 6px; min-width: 0; }
 /* Container side panel */
 .docker-panel {
   margin-left: 12px;
@@ -67,6 +69,8 @@ button.docker-host-button:active { background-color: alpha(@accent_bg_color, 0.2
   background-color: @view_bg_color;
   box-shadow: 0 0 0 1px alpha(currentColor, 0.08);
 }
+/* Compact layout: the panel stands in for the list, full width. */
+.docker-panel.full { margin-left: 0; }
 .docker-panel-stats { padding: 10px 12px; }
 .docker-spark.cpu { color: @accent_color; }
 .docker-spark.mem { color: @success_color; }
@@ -776,7 +780,7 @@ def filter_dropdown(buttons: dict, alert_key: Optional[str] = None) -> Gtk.MenuB
     badge = Gtk.Label(visible=False, valign=Gtk.Align.CENTER)
     badge.add_css_class("docker-filter-badge")
     content.append(badge)
-    content.append(Gtk.Image(icon_name="pan-down-symbolic"))
+    content.append(Gtk.Image(icon_name="cassa-pan-down-symbolic"))
     menu.set_child(content)
     menu._docker_current = current
     menu._docker_badge = badge
@@ -947,7 +951,7 @@ def add_row_menu(row: Gtk.Box, tip: str,
                  items: "list[tuple[str, Callable[[], None]]]") -> Gtk.MenuButton:
     """Append a "more actions" menu button listing *items* as named entries."""
     btn = Gtk.MenuButton()
-    btn.set_icon_name("view-more-symbolic")
+    btn.set_icon_name("cassa-view-more-symbolic")
     btn.set_tooltip_text(tip)
     btn.add_css_class("flat")
     btn.set_valign(Gtk.Align.CENTER)

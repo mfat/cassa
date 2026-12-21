@@ -53,6 +53,17 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Main menu with Settings (Ctrl+,) and About Cassa</li>
+          <li>Narrow windows: the section tabs move to a row of their own, and below about 960 px a container&#x27;s details replace the list; the window now fits in 680 px (it needed about 1165)</li>
+          <li>Every icon is bundled, so Cassa looks the same on every desktop, and the window shows Cassa&#x27;s icon even when it isn&#x27;t installed (AppImage)</li>
+          <li>Fixes: the &quot;Healthy&quot; badge icon was missing; names were squashed to &quot;…&quot; with the details panel open; container data such as labels or environment values with &quot;&amp;&quot; or &quot;&lt;&quot; could show garbled; doubled close buttons in Settings and dialogs with Cancel; clearer cleanup menu wording</li>
+          <li>Removed &quot;Open in tab&quot; for ports: it only ever opened the browser</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-21">
       <description>
         <ul>

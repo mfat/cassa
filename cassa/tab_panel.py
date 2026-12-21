@@ -60,7 +60,7 @@ class ContainerPanelMixin:
         self._panel_status.add_css_class("docker-pill")
         status_box.append(self._panel_status)
         head.append(status_box)
-        close = Gtk.Button(icon_name="sshpilot-close-symbolic",
+        close = Gtk.Button(icon_name="cassa-window-close-symbolic",
                            valign=Gtk.Align.CENTER)
         close.add_css_class("flat")
         close.add_css_class("circular")
@@ -87,7 +87,25 @@ class ContainerPanelMixin:
             transition_type=Gtk.RevealerTransitionType.SLIDE_LEFT,
             reveal_child=False, hexpand=False)
         self._panel_revealer.set_child(panel)
+        self._panel_box = panel
         return self._panel_revealer
+
+    def _update_panel_layout(self) -> None:
+        """In the compact layout an open panel takes the list's place, full
+        width; closing it brings the list back."""
+        revealer = getattr(self, "_panel_revealer", None)
+        if revealer is None:
+            return
+        full = getattr(self, "_compact", False) and self._panel_cid is not None
+        column = getattr(self, "_containers_column", None)
+        if column is not None:
+            column.set_visible(not full)
+        revealer.set_hexpand(full)
+        self._panel_box.set_hexpand(full)
+        if full:
+            self._panel_box.add_css_class("full")
+        else:
+            self._panel_box.remove_css_class("full")
 
     def _build_panel_stats(self) -> Gtk.Widget:
         card = Gtk.Grid(column_spacing=16, row_spacing=4, column_homogeneous=True)
@@ -133,6 +151,7 @@ class ContainerPanelMixin:
             self._panel_view.show_page(page)
         self._panel_revealer.set_reveal_child(True)
         self._set_panel_width(True)
+        self._update_panel_layout()
         self._mark_panel_row()
         self._load_panel_inspect()
 
@@ -143,9 +162,12 @@ class ContainerPanelMixin:
         if getattr(self, "_panel_revealer", None) is not None:
             self._panel_revealer.set_reveal_child(False)
         self._set_panel_width(False)
+        self._update_panel_layout()
         lst = getattr(self, "_containers_list", None)
         if lst is not None:
             lst.remove_css_class("with-panel")
+            # The row stayed selected, in the stronger plain-selection blue.
+            lst.unselect_all()
 
     def _mark_panel_row(self) -> None:
         """Highlight the row whose panel is open."""
@@ -160,6 +182,8 @@ class ContainerPanelMixin:
                 return
 
     def _set_panel_width(self, open_: bool) -> None:
+        if hasattr(self, "_set_panel_columns"):
+            self._set_panel_columns(open_)
         clamp = getattr(self, "_content_clamp", None)
         if clamp is not None:
             extra = self._PANEL_WIDTH + 12 if open_ else 0
@@ -218,18 +242,18 @@ class ContainerPanelMixin:
             box.append(btn)
 
         if running or paused:
-            button("media-playback-stop-symbolic", _("Stop"),
+            button("cassa-media-playback-stop-symbolic", _("Stop"),
                    lambda: self._lifecycle("stop", cid, name))
-            button("view-refresh-symbolic", _("Restart"),
+            button("cassa-view-refresh-symbolic", _("Restart"),
                    lambda: self._lifecycle("restart", cid, name))
         else:
-            button("media-playback-start-symbolic", _("Start"),
+            button("cassa-media-playback-start-symbolic", _("Start"),
                    lambda: self._lifecycle("start", cid, name))
         if condition == "running":
             environment = environment_kind(c)
-            button("utilities-terminal-symbolic", _("Shell"),
+            button("cassa-utilities-terminal-symbolic", _("Shell"),
                    lambda: self._open_shell(cid, name, environment))
-        button("view-paged-symbolic", _("Logs"),
+        button("cassa-view-paged-symbolic", _("Logs"),
                lambda: self._open_container_logs(cid, name,
                                                  follow=running or paused))
         more = []
@@ -243,7 +267,7 @@ class ContainerPanelMixin:
         more.append((_("Copy env"), lambda: self._panel_view and self._panel_view._copy_env()))
         more.append((_("Copy JSON"), lambda: self._panel_view and self._panel_view._copy_json()))
         more.append((_("Remove…"), lambda: self._remove_container(cid, name)))
-        menu = Gtk.MenuButton(icon_name="view-more-symbolic")
+        menu = Gtk.MenuButton(icon_name="cassa-view-more-symbolic")
         menu.set_tooltip_text(_("More actions"))
         w.add_row_menu_to(menu, more)
         box.append(menu)

@@ -66,7 +66,7 @@ class ContainersTabMixin:
         self._container_search.connect("search-changed", self._on_container_search)
         toolbar.append(self._container_search)
         create = Gtk.Button()
-        create.set_child(Adw.ButtonContent(icon_name="list-add-symbolic",
+        create.set_child(Adw.ButtonContent(icon_name="cassa-list-add-symbolic",
                                            label=_("New")))
         create.set_tooltip_text(_("New container"))
         create.add_css_class("suggested-action")
@@ -116,6 +116,7 @@ class ContainersTabMixin:
         self._containers_list.set_activate_on_single_click(False)
         self._containers_list.connect("row-activated", self._on_container_row_activated)
         box.set_hexpand(True)
+        self._containers_column = box
         outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         outer.append(box)
         outer.append(self._build_container_panel())
@@ -152,11 +153,42 @@ class ContainersTabMixin:
             row.append(lbl)
         return row
 
+    # The side panel shows CPU and memory for the open container, so the
+    # rows drop those columns while it is open (and in a narrow window),
+    # which otherwise left the names no room. Narrow with the panel open,
+    # the row buttons go too: the panel has the same actions.
+    _COMPACT_HIDDEN_COLS = ("cpu", "mem")
+    _NARROW_PANEL_HIDDEN_COLS = ("cpu", "mem", "actions")
+    # Narrowest the name column gets, so names never shrink to just "…".
+    _NAME_MIN_WIDTH = 150
+
+    def _hidden_columns(self) -> tuple:
+        panel = getattr(self, "_panel_columns", False)
+        narrow = getattr(self, "_narrow", False)
+        if panel and narrow:
+            return self._NARROW_PANEL_HIDDEN_COLS
+        if panel or narrow:
+            return self._COMPACT_HIDDEN_COLS
+        return ()
+
     def _col(self, key: str, widget: Gtk.Widget) -> Gtk.Widget:
         groups = getattr(self, "_col_groups", None)
         if groups:
             groups[key].add_widget(widget)
+        if key in self._hidden_columns():
+            widget.set_visible(False)
         return widget
+
+    def _set_panel_columns(self, panel_open: bool) -> None:
+        self._panel_columns = panel_open
+        self._update_hidden_columns()
+
+    def _update_hidden_columns(self) -> None:
+        """Show or hide whole columns, header cells included."""
+        hidden = self._hidden_columns()
+        for key, group in (getattr(self, "_col_groups", None) or {}).items():
+            for widget in group.get_widgets():
+                widget.set_visible(key not in hidden)
 
     def _on_filter_toggled(self, btn: Gtk.ToggleButton, key: str) -> None:
         if not btn.get_active():
@@ -579,7 +611,7 @@ class ContainersTabMixin:
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         header.add_css_class("docker-group-header")
         header._project = project
-        expander = Gtk.ToggleButton(icon_name="pan-end-symbolic",
+        expander = Gtk.ToggleButton(icon_name="cassa-pan-end-symbolic",
                                     valign=Gtk.Align.CENTER)
         expander.add_css_class("flat")
         expander.add_css_class("circular")
@@ -620,7 +652,7 @@ class ContainersTabMixin:
         header.add_controller(keys)
 
         icon = Gtk.Image.new_from_icon_name(
-            "view-dual-symbolic" if project else "application-x-executable-symbolic")
+            "cassa-view-dual-symbolic" if project else "cassa-application-x-executable-symbolic")
         icon.add_css_class("dim-label")
         header.append(icon)
         title = Gtk.Label(label=project or _("Standalone"), xalign=0)
@@ -634,7 +666,7 @@ class ContainersTabMixin:
         header._project = project
         header._has_files = has_files
         if project:
-            more = Gtk.MenuButton(icon_name="view-more-symbolic")
+            more = Gtk.MenuButton(icon_name="cassa-view-more-symbolic")
             more.add_css_class("flat")
             more.set_tooltip_text(_("Stack actions"))
             items = [
@@ -904,14 +936,10 @@ class ContainersTabMixin:
             more.set_tooltip_text(_("More ports"))
             items = []
             for host_port, container_port, scheme in published[2:]:
-                items.append((_("Open {host} → {container} in tab").format(
-                    host=host_port, container=container_port),
-                    lambda hp=host_port, sc=scheme: self._open_service(
-                        name, hp, sc, True)))
                 items.append((_("Open {host} → {container} in browser").format(
                     host=host_port, container=container_port),
                     lambda hp=host_port, sc=scheme: self._open_service(
-                        name, hp, sc, False)))
+                        name, hp, sc)))
             if items and live:
                 # Ports exposed only inside the container can't be opened, but
                 # they are still listed so the overflow accounts for every port.
@@ -931,25 +959,22 @@ class ContainersTabMixin:
 
     def _port_chip(self, name: str, host_port: int, container_port: int,
                    scheme: str, live: bool) -> Gtk.Widget:
-        """A published port: click to open its web UI in a tab or browser."""
-        btn = Gtk.MenuButton(valign=Gtk.Align.CENTER)
+        """A published port: click to open its web UI in the browser."""
+        btn = Gtk.Button(valign=Gtk.Align.CENTER)
         btn.add_css_class("flat")
         btn.add_css_class("docker-port")
         btn.add_css_class("link")
         content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
         content.append(Gtk.Label(label=str(host_port)))
-        icon = Gtk.Image.new_from_icon_name("adw-external-link-symbolic")
+        icon = Gtk.Image.new_from_icon_name("cassa-external-link-symbolic")
         icon.set_pixel_size(12)
         content.append(icon)
         btn.set_child(content)
         btn.set_tooltip_text(_("Port {host} → {container}: open web UI").format(
             host=host_port, container=container_port))
         btn.set_sensitive(live)
-        w.add_row_menu_to(btn, [
-            (_("Open in tab"), lambda: self._open_service(name, host_port, scheme, True)),
-            (_("Open in browser"),
-             lambda: self._open_service(name, host_port, scheme, False)),
-        ])
+        btn.connect("clicked",
+                    lambda _b: self._open_service(name, host_port, scheme))
         return btn
 
     @staticmethod
@@ -1040,12 +1065,13 @@ class ContainersTabMixin:
 
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True,
                        valign=Gtk.Align.CENTER)
+        info.set_size_request(self._NAME_MIN_WIDTH, -1)
         title_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         title = Gtk.Label(label=name, xalign=0)
         title.add_css_class("heading")
         title.set_ellipsize(Pango.EllipsizeMode.END)
         title_box.append(title)
-        heart = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
+        heart = Gtk.Image.new_from_icon_name("cassa-emblem-ok-symbolic")
         heart.set_pixel_size(14)
         title_box.append(heart)
         row._health_badge = heart
@@ -1088,24 +1114,24 @@ class ContainersTabMixin:
         actions._refreshing_actions = []
         more: List[tuple] = []
         if running or paused:
-            w.add_row_action(actions, "media-playback-stop-symbolic", _("Stop"),
+            w.add_row_action(actions, "cassa-media-playback-stop-symbolic", _("Stop"),
                              lambda: self._lifecycle("stop", cid, name))
         else:
-            w.add_row_action(actions, "media-playback-start-symbolic", _("Start"),
+            w.add_row_action(actions, "cassa-media-playback-start-symbolic", _("Start"),
                              lambda: self._lifecycle("start", cid, name))
-        w.add_row_action(actions, "view-paged-symbolic", _("Logs"),
+        w.add_row_action(actions, "cassa-view-paged-symbolic", _("Logs"),
                          lambda: self._open_container_logs(
                              cid, name, follow=running or paused),
                          refreshes=False)
         if condition == "running":
-            w.add_row_action(actions, "utilities-terminal-symbolic", _("Open shell"),
+            w.add_row_action(actions, "cassa-utilities-terminal-symbolic", _("Open shell"),
                              lambda: self._open_shell(cid, name, environment),
                              refreshes=False)
         else:
             slot = Gtk.Box()
             slot.set_size_request(34, -1)
             actions.append(slot)
-        w.add_row_action(actions, "info-outline-symbolic", _("Details"),
+        w.add_row_action(actions, "cassa-info-outline-symbolic", _("Details"),
                          lambda: self._show_details(cid, name), refreshes=False)
         if running or paused:
             more.append((_("Restart"), lambda: self._lifecycle("restart", cid, name)))
@@ -1330,14 +1356,12 @@ class ContainersTabMixin:
         )
 
     # --- discovered web UIs (published TCP ports) ----------------------
-    def _open_service(self, name: str, host_port: int, scheme: str,
-                      in_tab: bool) -> None:
+    def _open_service(self, name: str, host_port: int, scheme: str) -> None:
         nick = self._current_nickname()
         if not nick:
             return
         if self._is_local(nick):  # local docker host — no tunnel needed
-            self._present_service(name, f"{scheme}://localhost:{host_port}",
-                                  in_tab)
+            self._present_service(f"{scheme}://localhost:{host_port}")
             return
 
         def done(lp: Any, err: Optional[Exception]) -> None:
@@ -1348,16 +1372,12 @@ class ContainersTabMixin:
             else:
                 # The forward listens on 127.0.0.1 only; "localhost" can
                 # resolve to [::1], where another local user could listen.
-                self._present_service(name, f"{scheme}://127.0.0.1:{lp}",
-                                      in_tab)
+                self._present_service(f"{scheme}://127.0.0.1:{lp}")
 
         self._run_async(
             lambda: self.ctx.ensure_local_forward(nick, host_port), done)
 
-    def _present_service(self, name: str, url: str, in_tab: bool) -> None:
-        if in_tab and callable(getattr(self.ctx.ui, "open_web_tab", None)):
-            if self.ctx.ui.open_web_tab(url, title=name):
-                return
+    def _present_service(self, url: str) -> None:
         from .compat import open_url_in_browser  # noqa: PLC0415
         if not open_url_in_browser(url):
             self._toast(_("Could not open browser"))

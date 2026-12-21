@@ -38,6 +38,33 @@ if os.path.isfile(os.path.join(GG, "GtkGhostty-1.typelib")):
 
 sys.path.insert(0, HERE)
 
+
+def _compile_resources() -> None:
+    """Build cassa/cassa.gresource (the bundled icons) as Meson would, when
+    it is missing or older than its sources. Without glib-compile-resources
+    the app loads the same icons from cassa/resources/icons instead."""
+    import glob
+    import shutil
+    import subprocess
+
+    tool = shutil.which("glib-compile-resources")
+    res = os.path.join(HERE, "cassa", "resources")
+    apps = os.path.join(HERE, "data", "icons", "hicolor", "scalable", "apps")
+    xml = os.path.join(res, "cassa.gresource.xml")
+    out = os.path.join(HERE, "cassa", "cassa.gresource")
+    if tool is None or not os.path.isfile(xml):
+        return
+    sources = [xml] + glob.glob(os.path.join(res, "icons", "*.svg")) \
+        + glob.glob(os.path.join(apps, "*.svg"))
+    if os.path.isfile(out) and os.path.getmtime(out) >= max(
+            os.path.getmtime(p) for p in sources):
+        return
+    subprocess.run([tool, "--sourcedir", res, "--sourcedir", apps,
+                    "--target", out, xml], check=False)
+
+
+_compile_resources()
+
 from cassa.app import main  # noqa: E402
 
 if __name__ == "__main__":

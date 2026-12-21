@@ -172,6 +172,15 @@ class DockerConsolePage(
         top.add_css_class("docker-topbar")
         top.append(Adw.Clamp(child=bar, maximum_size=self._CONTENT_WIDTH,
                              tightening_threshold=self._CONTENT_WIDTH))
+        # Narrow windows: the section switcher moves down to a row of its
+        # own (see set_narrow), so the bar fits.
+        self._switcher_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                                     margin_start=12, margin_end=12,
+                                     margin_top=8, visible=False)
+        top.append(self._switcher_row)
+        self._topbar = bar
+        self._narrow = False
+        self._compact = False
         self.append(top)
 
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
@@ -294,7 +303,7 @@ class DockerConsolePage(
         """Append a human-readable stage message to the loading status feed
         (safe from worker threads). Messages reflect real pipeline stages and
         parsed command output — never cosmetic filler. Also logged at DEBUG so
-        ``--verbose`` captures the same pipeline in sshpilot.log."""
+        ``--verbose`` captures the same pipeline in the log."""
         nick = self._current_nickname() or "?"
         logger.debug("docker-console[%s]: %s", nick, message)
         try:
@@ -670,7 +679,41 @@ class DockerConsolePage(
     # ================================================================
     # host bar
     # ================================================================
+    # Narrower than NARROW_WIDTH the bar no longer fits in one row (its
+    # wide layout needs about 1165 px): the window switches to the narrow
+    # layout. Narrower than COMPACT_WIDTH the container list and the side
+    # panel (together about 935 px) no longer fit side by side: an open
+    # panel takes the list's place until it is closed.
+    NARROW_WIDTH = 1200
+    COMPACT_WIDTH = 960
+
+    def set_layout(self, narrow: bool, compact: bool = False) -> None:
+        """Lay the page out for the window's width: in the narrow layout the
+        section switcher gets a row of its own under the bar, and the
+        container list drops the columns that need the most room."""
+        narrow = narrow or compact
+        self._compact = compact
+        if narrow != self._narrow:
+            self._narrow = narrow
+            switcher = self._switcher
+            self._topbar_divider.set_visible(not narrow)
+            switcher.get_parent().remove(switcher)
+            if narrow:
+                switcher.set_hexpand(True)
+                switcher.add_css_class("narrow")
+                self._switcher_row.append(switcher)
+            else:
+                switcher.set_hexpand(False)
+                switcher.remove_css_class("narrow")
+                self._topbar.insert_child_after(switcher, self._topbar_divider)
+            self._switcher_row.set_visible(narrow)
+            if hasattr(self, "_update_hidden_columns"):
+                self._update_hidden_columns()
+        if hasattr(self, "_update_panel_layout"):
+            self._update_panel_layout()
+
     def _build_host_bar(self) -> Gtk.Widget:
+
         """One bar for the whole page: host switcher, section switcher,
         disk usage, and the refresh controls."""
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -695,7 +738,7 @@ class DockerConsolePage(
         self._host_btn.set_tooltip_text(_("Choose Docker host"))
         host_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         tile = Gtk.Overlay(valign=Gtk.Align.CENTER)
-        self._host_icon = Gtk.Image.new_from_icon_name("network-server-symbolic")
+        self._host_icon = Gtk.Image.new_from_icon_name("cassa-network-server-symbolic")
         self._host_icon.add_css_class("docker-host-icon")
         tile.set_child(self._host_icon)
         self._host_dot = Gtk.Box(halign=Gtk.Align.END, valign=Gtk.Align.END)
@@ -715,14 +758,14 @@ class DockerConsolePage(
         self._host_sub.add_css_class("docker-host-sub")
         names.append(self._host_sub)
         host_box.append(names)
-        chevron = Gtk.Image.new_from_icon_name("pan-down-symbolic")
+        chevron = Gtk.Image.new_from_icon_name("cassa-pan-down-symbolic")
         chevron.add_css_class("dim-label")
         host_box.append(chevron)
         self._host_btn.set_child(host_box)
         self._host_btn.connect("clicked", self._show_host_picker)
         host_group.append(self._host_btn)
 
-        opts = Gtk.MenuButton(icon_name="settings-symbolic",
+        opts = Gtk.MenuButton(icon_name="cassa-settings-symbolic",
                               valign=Gtk.Align.CENTER)
         opts.set_tooltip_text(_("Host options"))
         opts.set_popover(self._build_host_options())
@@ -730,11 +773,13 @@ class DockerConsolePage(
         self._host_opts_btn = opts
         bar.append(host_group)
         divider = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        self._topbar_divider = divider
         divider.add_css_class("docker-topbar-divider")
         bar.append(divider)
         self._update_host_button_label()
 
         switcher = Gtk.StackSwitcher(stack=self._stack)
+        self._switcher = switcher
         switcher.set_valign(Gtk.Align.CENTER)
         bar.append(switcher)
 
@@ -743,25 +788,24 @@ class DockerConsolePage(
 
         bar.append(self._build_disk_chip())
 
-        self._pause_btn = Gtk.ToggleButton(icon_name="media-playback-pause-symbolic")
+        self._pause_btn = Gtk.ToggleButton(icon_name="cassa-media-playback-pause-symbolic")
         self._pause_btn.add_css_class("flat")
         self._pause_btn.set_tooltip_text(_("Pause auto-refresh"))
         self._pause_btn.connect("toggled", self._on_pause_toggled)
         bar.append(self._pause_btn)
 
-        refresh = Gtk.Button(icon_name="view-refresh-symbolic")
+        refresh = Gtk.Button(icon_name="cassa-view-refresh-symbolic")
         refresh.add_css_class("flat")
         refresh.set_tooltip_text(_("Refresh"))
         refresh.connect("clicked", lambda _b: self._manual_refresh())
         bar.append(refresh)
 
-        menu = Gtk.MenuButton(icon_name="view-more-symbolic")
+        menu = Gtk.MenuButton(icon_name="cassa-view-more-symbolic")
         menu.add_css_class("flat")
         menu.set_tooltip_text(_("More"))
         w.add_row_menu_to(menu, [
             (_("Live stats in a terminal"), self._open_live_stats),
             (_("Clean up…"), self._system_prune),
-            (_("Settings"), self._open_settings),
         ])
         bar.append(menu)
         return bar
@@ -1026,24 +1070,29 @@ class DockerConsolePage(
         self.ctx.settings.set("refresh_interval", int(_seconds))
         self._restart_timer()
 
+    def _host_display_name(self, nick: str) -> str:
+        """The name a host is shown under ("Local", not "local")."""
+        if nick == _LOCAL_TARGET:
+            return _("Local")
+        target = next(
+            (item for item in self._connections
+             if getattr(item, "nickname", None) == nick),
+            None,
+        )
+        return getattr(target, "display_name", None) or nick
+
     def _update_host_button_label(self) -> None:
         nick = self._selected_nick
         if nick:
-            target = next(
-                (item for item in self._connections
-                 if getattr(item, "nickname", None) == nick),
-                None,
-            )
-            name = (_("Local") if nick == _LOCAL_TARGET
-                    else (getattr(target, "display_name", None) or nick))
+            name = self._host_display_name(nick)
             self._host_label.set_label(name)
             # Ellipsize only long names; a short one is always shown whole.
             self._host_label.set_width_chars(min(len(name), 12))
             icon = getattr(self, "_host_icon", None)
             if icon is not None:
                 icon.set_from_icon_name(
-                    "computer-symbolic" if nick == _LOCAL_TARGET
-                    else "network-server-symbolic")
+                    "cassa-computer-symbolic" if nick == _LOCAL_TARGET
+                    else "cassa-network-server-symbolic")
             sub = (self._runtime_for(nick) or "docker").capitalize()
             if self._use_sudo_for(nick):
                 sub += " · sudo"
@@ -1113,7 +1162,7 @@ class DockerConsolePage(
             on_log_tail_changed=self._on_log_tail_changed,
             max_log_lines=self._max_log_lines_setting(),
             on_max_log_lines_changed=self._on_max_log_lines_changed,
-            host_name=nick,
+            host_name=self._host_display_name(nick) if nick else None,
             docker_host=self._docker_host_override(nick),
             detected_docker_host=(
                 self.ctx.settings.get(f"docker_host_auto:{nick}", "") if nick else ""),

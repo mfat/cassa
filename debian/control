@@ -10,6 +10,8 @@ Build-Depends: debhelper-compat (= 13),
                pkgconf,
                desktop-file-utils,
                appstream,
+# glib-compile-resources, for the bundled icons (cassa.gresource)
+               libglib2.0-dev-bin,
 # gtkghostty (subprojects/gtkghostty), built into /usr/lib/<triplet>/cassa
 # for terminal tabs, against the prebuilt libghostty-vt (debian/rules).
                libgtk-4-dev,

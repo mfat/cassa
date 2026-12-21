@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cassa"
-version = "0.3.2"
+version = "0.4.0"
 description = "Docker/Podman manager for local and SSH hosts (GTK4/Adwaita)"
 readme = "README.md"
 requires-python = ">=3.9"

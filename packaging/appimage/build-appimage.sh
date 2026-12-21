@@ -51,7 +51,7 @@ fi
 VERSION=${VERSION#v}
 
 [ -x "$PYTHON_BIN" ] || die "no Python interpreter at $PYTHON_BIN (set PYTHON_BIN)"
-for tool in meson ninja patchelf glib-compile-schemas ldconfig ldd; do
+for tool in meson ninja patchelf glib-compile-schemas glib-compile-resources ldconfig ldd; do
     command -v "$tool" >/dev/null || die "$tool is required but not installed"
 done
 

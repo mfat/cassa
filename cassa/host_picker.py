@@ -54,7 +54,7 @@ def show_host_picker(parent: Optional[Gtk.Window], anchor: Gtk.Widget,
         pick.set_hexpand(True)
         content = Gtk.Box(spacing=10)
         content.append(Gtk.Image.new_from_icon_name(
-            "computer-symbolic" if is_local else "network-server-symbolic"))
+            "cassa-computer-symbolic" if is_local else "cassa-network-server-symbolic"))
         labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         title = Gtk.Label(label=_("Local") if is_local else nick, xalign=0)
         title.set_ellipsize(3)  # Pango.EllipsizeMode.END
@@ -70,7 +70,7 @@ def show_host_picker(parent: Optional[Gtk.Window], anchor: Gtk.Widget,
         labels.set_hexpand(True)
         content.append(labels)
         if nick == current:
-            content.append(Gtk.Image.new_from_icon_name("object-select-symbolic"))
+            content.append(Gtk.Image.new_from_icon_name("cassa-object-select-symbolic"))
         pick.set_child(content)
 
         def _pick(_b: Gtk.Button, c: Any = conn) -> None:
@@ -81,7 +81,7 @@ def show_host_picker(parent: Optional[Gtk.Window], anchor: Gtk.Widget,
         row.append(pick)
 
         if spec is not None:
-            edit = Gtk.Button(icon_name="document-edit-symbolic",
+            edit = Gtk.Button(icon_name="cassa-document-edit-symbolic",
                               tooltip_text=_("Edit host"))
             edit.add_css_class("flat")
             edit.set_valign(Gtk.Align.CENTER)
@@ -93,7 +93,7 @@ def show_host_picker(parent: Optional[Gtk.Window], anchor: Gtk.Widget,
             edit.connect("clicked", _edit)
             row.append(edit)
 
-            remove = Gtk.Button(icon_name="user-trash-symbolic",
+            remove = Gtk.Button(icon_name="cassa-user-trash-symbolic",
                                 tooltip_text=_("Remove host"))
             remove.add_css_class("flat")
             remove.set_valign(Gtk.Align.CENTER)
@@ -110,7 +110,7 @@ def show_host_picker(parent: Optional[Gtk.Window], anchor: Gtk.Widget,
         box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         add = Gtk.Button()
         add.add_css_class("flat")
-        add.set_child(Adw.ButtonContent(icon_name="list-add-symbolic",
+        add.set_child(Adw.ButtonContent(icon_name="cassa-list-add-symbolic",
                                         label=_("Add host…"),
                                         halign=Gtk.Align.START))
 
@@ -186,7 +186,7 @@ class HostDialog(Adw.Dialog):
             [_("SSH key or agent"), _("Password")]))
         self._auth.connect("notify::selected", lambda *_a: self._auth_changed())
         self._key = Adw.EntryRow(title=_("Key file (optional)"))
-        browse = Gtk.Button(icon_name="folder-open-symbolic",
+        browse = Gtk.Button(icon_name="cassa-folder-open-symbolic",
                             tooltip_text=_("Choose a key file"))
         browse.add_css_class("flat")
         browse.set_valign(Gtk.Align.CENTER)

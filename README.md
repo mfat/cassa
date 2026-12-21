@@ -110,6 +110,14 @@ one to point `PKG_CONFIG_PATH` at. `-Dgtkghostty=disabled` skips it (terminal
 tabs then use Vte); `-Dbundle_libghostty_vt=false` leaves out the copy where
 the system provides the library.
 
+### Icons
+
+Cassa bundles every icon it draws (`cassa/resources/icons`, compiled into
+`cassa.gresource` by meson or `run.py`), named `cassa-…` so no desktop icon
+theme replaces them. To use a new icon, name it `"cassa-<adwaita-name>"` in
+the code and run `scripts/update-icons.py`: it copies the icon from Adwaita
+and updates the resource list. The tests fail while the two are out of step.
+
 ## Releasing
 
 1. Add the changes under **Unreleased** in `CHANGELOG.md`.

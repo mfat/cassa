@@ -6,6 +6,20 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+- Main menu with Settings (Ctrl+,) and About Cassa
+- Narrow windows: the section tabs move to a row of their own, and below
+  about 960 px a container's details replace the list; the window now fits
+  in 680 px (it needed about 1165)
+- Every icon is bundled, so Cassa looks the same on every desktop, and the
+  window shows Cassa's icon even when it isn't installed (AppImage)
+- Fixes: the "Healthy" badge icon was missing; names were squashed to "…"
+  with the details panel open; container data such as labels or
+  environment values with "&" or "<" could show garbled; doubled close
+  buttons in Settings and dialogs with Cancel; clearer cleanup menu wording
+- Removed "Open in tab" for ports: it only ever opened the browser
+
 ## [0.3.2] - 2026-12-21
 
 - Releases include a Flatpak bundle (x86_64 and aarch64)

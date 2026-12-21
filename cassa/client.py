@@ -186,7 +186,7 @@ class DockerClient:
     # Sentinel used as sudo's prompt (``sudo -p``) for interactive terminal
     # commands. Locale-independent, so the terminal can reliably detect it and
     # auto-type the password (see ``ctx.open_command_terminal`` pty auto-fill).
-    SUDO_PROMPT = "[sshPilot] sudo password:"
+    SUDO_PROMPT = "[Cassa] sudo password:"
 
     def __init__(self, run_command: RunCommand, nickname: str,
                  runtime: str = "docker", *, use_sudo: bool = False,
@@ -962,7 +962,7 @@ if mode=$(stat -c %a -- "$dst" 2>/dev/null); then
 else
   mode=$(stat -f %Lp -- "$dst"); owner=$(stat -f %u:%g -- "$dst")
 fi
-new=$(mktemp "$(dirname -- "$dst")/.sshpilot-XXXXXXXX")
+new=$(mktemp "$(dirname -- "$dst")/.cassa-XXXXXXXX")
 trap 'rm -f -- "$new"' EXIT
 cat -- "$src" > "$new"
 chown -- "$owner" "$new"

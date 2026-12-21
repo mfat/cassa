@@ -3,13 +3,14 @@ any interactive terminal tabs, with a toast overlay for notifications."""
 
 from __future__ import annotations
 
+from gettext import gettext as _
 from typing import Optional
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gio, Gtk, Adw  # noqa: E402
+from gi.repository import Gio, GLib, Gtk, Adw  # noqa: E402
 
 from .connections import ConnectionRegistry
 from .context import AppContext
@@ -18,6 +19,10 @@ from .settings import Settings
 
 
 class CassaWindow(Adw.ApplicationWindow):
+    # The narrowest the compact layout fits in (half a 1366 px screen).
+    MIN_WIDTH = 680
+    MIN_HEIGHT = 500
+
     def __init__(self, application: Adw.Application,
                  registry: Optional[ConnectionRegistry] = None,
                  settings: Optional[Settings] = None) -> None:
@@ -35,6 +40,15 @@ class CassaWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title="Cassa", subtitle=""))
+        menu = Gio.Menu()
+        section = Gio.Menu()
+        section.append(_("_Settings"), "app.settings")
+        section.append(_("_About Cassa"), "app.about")
+        menu.append_section(None, section)
+        main_menu = Gtk.MenuButton(icon_name="cassa-open-menu-symbolic",
+                                   menu_model=menu, primary=True)
+        main_menu.set_tooltip_text(_("Main Menu"))
+        header.pack_end(main_menu)
 
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
@@ -53,7 +67,34 @@ class CassaWindow(Adw.ApplicationWindow):
         self.page = page
         self._page_tab = self._tab_view.append(page)
         self._page_tab.set_title("Cassa")
-        self._page_tab.set_icon(Gio.ThemedIcon.new("brand-docker-symbolic"))
+        self._page_tab.set_icon(Gio.ThemedIcon.new("io.github.mfat.Cassa"))
+
+        # Narrow windows get the page's narrow (or compact) layout. With
+        # breakpoints the window's minimum size is set here, not by its
+        # content: every layout must fit in MIN_WIDTH.
+        self.set_size_request(self.MIN_WIDTH, self.MIN_HEIGHT)
+        self._applied: set = set()
+        for name, width in (("narrow", page.NARROW_WIDTH),
+                            ("compact", page.COMPACT_WIDTH)):
+            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
+                f"max-width: {width}px"))
+            bp.connect("apply", self._on_breakpoint, name, True)
+            bp.connect("unapply", self._on_breakpoint, name, False)
+            self.add_breakpoint(bp)
+
+    def _on_breakpoint(self, _bp: Adw.Breakpoint, name: str, on: bool) -> None:
+        # Only one breakpoint applies at a time, so going from narrow to
+        # compact unapplies one and applies the other: lay out once, after.
+        (self._applied.add if on else self._applied.discard)(name)
+        if not getattr(self, "_layout_queued", False):
+            self._layout_queued = True
+            GLib.idle_add(self._apply_layout)
+
+    def _apply_layout(self) -> bool:
+        self._layout_queued = False
+        self.page.set_layout("narrow" in self._applied,
+                             "compact" in self._applied)
+        return False
 
     # -- terminal tabs ----------------------------------------------------
     def add_terminal_tab(self, widget: Gtk.Widget, title: str) -> Adw.TabPage:
@@ -69,4 +110,9 @@ class CassaWindow(Adw.ApplicationWindow):
 
     # -- notifications ----------------------------------------------------
     def toast(self, message: str) -> None:
-        self._toast_overlay.add_toast(Adw.Toast.new(message))
+        toast = Adw.Toast.new(message)
+        # Messages carry Docker output ("<none>", "a && b"): plain text, not
+        # Pango markup (use-markup exists from libadwaita 1.4).
+        if hasattr(toast, "set_use_markup"):
+            toast.set_use_markup(False)
+        self._toast_overlay.add_toast(toast)

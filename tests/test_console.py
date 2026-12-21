@@ -2795,7 +2795,10 @@ def test_ports_beyond_two_stay_reachable():
     from gi.repository import Gtk
     box = page._containers_list.get_row_at_index(0).get_child()._ports_box
     buttons = [c for c in _descendants(box) if isinstance(c, Gtk.MenuButton)]
-    assert len(buttons) == 3 and buttons[-1].get_label() == "+1"
+    assert len(buttons) == 1 and buttons[-1].get_label() == "+1"
+    chips = [c for c in _descendants(box)
+             if isinstance(c, Gtk.Button) and c.has_css_class("docker-port")]
+    assert len(chips) == 2
     labels = [c.get_label() for c in _descendants(buttons[-1].get_popover())
               if isinstance(c, Gtk.Label)]
     assert "Open 8082 → 82 in browser" in labels
@@ -2809,7 +2812,8 @@ def test_ports_beyond_two_stay_reachable():
     assert buttons[-1].get_label() == "+2"
     labels = [c.get_label() for c in _descendants(buttons[-1].get_popover())
               if isinstance(c, Gtk.Label)]
-    assert "Open 8082 → 82 in tab" in labels
+    assert "Open 8082 → 82 in browser" in labels
+    assert not any(label.endswith(" in tab") for label in labels)
     assert any("9090" in label for label in labels)
 
 
@@ -3513,3 +3517,56 @@ def test_environment_rows_are_labelled_searchable_and_entered():
     shell.emit("clicked")
     assert len(opened) == 1
     assert "distrobox enter dev" in opened[0]
+
+
+def test_icon_bundle_matches_the_code():
+    """Every "cassa-…" icon the code names is bundled and listed in the
+    resource file (scripts/update-icons.py --check)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    res = subprocess.run([sys.executable, str(root / "scripts" / "update-icons.py"),
+                          "--check"], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
+def test_narrow_layout_moves_the_switcher_and_hides_columns():
+    _gtk_or_skip()
+    from cassa.page import DockerConsolePage
+
+    page = DockerConsolePage(_gtk_ctx(), initial_host="web")
+    _three_containers(page)
+    bar_switcher = page._switcher.get_parent()
+    page.set_layout(True)
+    assert page._switcher.get_parent() is page._switcher_row
+    assert page._switcher_row.get_visible()
+    for key in ("cpu", "mem"):
+        assert not any(wd.get_visible() for wd in page._col_groups[key].get_widgets())
+    assert all(wd.get_visible() for wd in page._col_groups["actions"].get_widgets())
+
+    page.set_layout(False)
+    assert page._switcher.get_parent() is bar_switcher
+    assert not page._switcher_row.get_visible()
+    assert all(wd.get_visible() for wd in page._col_groups["cpu"].get_widgets())
+
+
+def test_compact_layout_panel_takes_the_list_place():
+    _gtk_or_skip()
+    from cassa.page import DockerConsolePage
+
+    page = DockerConsolePage(_gtk_ctx(), initial_host="web")
+    _three_containers(page)
+    page.set_layout(True, compact=True)
+    page._open_container_panel("a1" * 6, "web")
+    assert not page._containers_column.get_visible()
+    assert page._panel_revealer.get_hexpand()
+    page._close_container_panel()
+    assert page._containers_column.get_visible()
+    assert not page._panel_revealer.get_hexpand()
+    # Side by side again once the window is wide enough.
+    page._open_container_panel("a1" * 6, "web")
+    page.set_layout(True, compact=False)
+    assert page._containers_column.get_visible()
+    assert not any(wd.get_visible() for wd in page._col_groups["actions"].get_widgets())

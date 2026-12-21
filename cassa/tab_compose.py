@@ -113,11 +113,11 @@ class ComposeTabMixin:
         # captured; down is destructive (confirm) and streamed.
         config_files = DockerClient.split_config_files(config)
         row.append(self._compose_up_button(name, config_files))
-        w.add_row_action(row, "media-playback-start-symbolic", _("Start"),
+        w.add_row_action(row, "cassa-media-playback-start-symbolic", _("Start"),
                          lambda: self._compose_action(name, "start", config_files))
-        w.add_row_action(row, "media-playback-stop-symbolic", _("Stop"),
+        w.add_row_action(row, "cassa-media-playback-stop-symbolic", _("Stop"),
                          lambda: self._compose_action(name, "stop", config_files))
-        w.add_row_action(row, "view-paged-symbolic", _("Logs"),
+        w.add_row_action(row, "cassa-view-paged-symbolic", _("Logs"),
                          lambda: self._open_stack_logs(name), refreshes=False)
         more = [
             (_("Restart"), lambda: self._compose_action(name, "restart", config_files)),
@@ -128,7 +128,7 @@ class ComposeTabMixin:
                      else _("Edit {file}").format(file=path.rsplit("/", 1)[-1]))
             more.append((label, lambda f=path: self._compose_edit_file(
                 name, config_files, f)))
-        more.append((_("Down (stop & remove)"), lambda: self._compose_down(name)))
+        more.append((_("Down (stop & remove)…"), lambda: self._compose_down(name)))
         w.add_row_menu(row, _("More actions"), more)
         return w.listbox_wrap(row, name, status, config)
 
@@ -143,7 +143,7 @@ class ComposeTabMixin:
         menu = Gio.Menu()
         menu.append(_("Up with options…"), "compose.up-options")
 
-        btn = Adw.SplitButton(icon_name="view-refresh-symbolic", menu_model=menu)
+        btn = Adw.SplitButton(icon_name="cassa-view-refresh-symbolic", menu_model=menu)
         btn.add_css_class("flat")
         btn.set_valign(Gtk.Align.CENTER)
         btn.set_tooltip_text(_("Up / redeploy (compose up -d)"))

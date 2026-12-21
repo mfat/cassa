@@ -7,7 +7,7 @@
 %global ghostty_rel https://github.com/mfat/gtkghostty/releases/download/v0.2.0
 
 Name:           cassa
-Version:        %{?version}%{!?version:0.3.2}
+Version:        %{?version}%{!?version:0.4.0}
 Release:        1%{?dist}
 Summary:        Manage Docker and Podman containers, locally or over SSH
 # GPL: Cassa. LGPL: the bundled gtkghostty widget. MIT: libghostty-vt.
@@ -27,6 +27,8 @@ BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(gobject-introspection-1.0)
 BuildRequires:  desktop-file-utils
 BuildRequires:  appstream
+# glib-compile-resources, for the bundled icons (cassa.gresource)
+BuildRequires:  /usr/bin/glib-compile-resources
 
 # The private widget and libghostty-vt in %%{_libdir}/cassa: nothing else
 # may link to them, and nothing should be required because of them.
@@ -82,6 +84,13 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_datadir}/icons/hicolor/scalable/apps/io.github.mfat.Cassa.svg
 
 %changelog
+* Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.4.0-1
+- Main menu with Settings (Ctrl+,) and About Cassa
+- Narrow windows: the section tabs move to a row of their own, and below about 960 px a container's details replace the list; the window now fits in 680 px (it needed about 1165)
+- Every icon is bundled, so Cassa looks the same on every desktop, and the window shows Cassa's icon even when it isn't installed (AppImage)
+- Fixes: the "Healthy" badge icon was missing; names were squashed to "…" with the details panel open; container data such as labels or environment values with "&" or "<" could show garbled; doubled close buttons in Settings and dialogs with Cancel; clearer cleanup menu wording
+- Removed "Open in tab" for ports: it only ever opened the browser
+
 * Mon Dec 21 2026 Mehdi <mah.fat@gmail.com> - 0.3.2-1
 - Releases include a Flatpak bundle (x86_64 and aarch64)
 

@@ -1,10 +1,11 @@
 project('cassa',
-  version: '0.3.2',  # keep in sync with cassa/__init__.py and pyproject.toml
+  version: '0.4.0',  # keep in sync with cassa/__init__.py and pyproject.toml
   license: 'GPL-3.0-or-later',
   meson_version: '>= 0.59.0',
 )
 
 fs = import('fs')
+gnome = import('gnome')
 python = import('python')
 py = python.find_installation('python3')
 
@@ -21,7 +22,18 @@ moduledir = py.get_install_dir()
 install_subdir('cassa',
   install_dir: moduledir,
   exclude_directories: ['__pycache__', 'transport/__pycache__'],
-  exclude_files: ['build_config.py.in'],
+  # cassa.gresource: a copy run.py built in the source tree; the one
+  # compiled below is installed instead.
+  exclude_files: ['build_config.py.in', 'cassa.gresource'],
+)
+
+# The bundled icons (scripts/update-icons.py), loaded by cassa/app.py from
+# next to the package.
+gnome.compile_resources('cassa', 'cassa/resources/cassa.gresource.xml',
+  source_dir: ['cassa/resources', 'data/icons/hicolor/scalable/apps'],
+  gresource_bundle: true,
+  install: true,
+  install_dir: moduledir / 'cassa',
 )
 
 # The gtkghostty terminal widget, built from the copy in subprojects/gtkghostty

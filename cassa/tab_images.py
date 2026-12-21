@@ -57,9 +57,9 @@ class ImagesTabMixin:
         cleanup = Gtk.MenuButton(label=_("Clean up"))
         cleanup.set_tooltip_text(_("Remove unused images, containers, networks or volumes"))
         w.add_row_menu_to(cleanup, [
-            (_("Prune images"), self._image_prune),
-            (_("System prune"), self._system_prune),
-            (_("Prune volumes"), self._volume_prune),
+            (_("Remove unused images…"), self._image_prune),
+            (_("Remove unused volumes…"), self._volume_prune),
+            (_("Clean up everything unused…"), self._system_prune),
         ])
         toolbar.append(cleanup)
         self._images_bulk = w.BulkSelection([
@@ -67,7 +67,7 @@ class ImagesTabMixin:
         ])
         toolbar.append(self._images_bulk.toggle)
         pull = Gtk.Button()
-        pull.set_child(Adw.ButtonContent(icon_name="folder-download-symbolic",
+        pull.set_child(Adw.ButtonContent(icon_name="cassa-folder-download-symbolic",
                                          label=_("Pull image")))
         pull.set_tooltip_text(_("docker pull — progress shown in a terminal tab"))
         pull.add_css_class("suggested-action")
@@ -219,7 +219,7 @@ class ImagesTabMixin:
 
             actions = Gtk.Box(spacing=2, halign=Gtk.Align.END)
             if has_update:
-                pull_btn = Gtk.Button(icon_name="folder-download-symbolic")
+                pull_btn = Gtk.Button(icon_name="cassa-folder-download-symbolic")
                 pull_btn.set_tooltip_text(_("Pull the newer image"))
                 pull_btn.add_css_class("flat")
                 pull_btn.connect("clicked", lambda _b, r=ref: self._pull_ref(r))
@@ -228,12 +228,12 @@ class ImagesTabMixin:
                 slot = Gtk.Box()
                 slot.set_size_request(34, -1)
                 actions.append(slot)
-            hist = Gtk.Button(icon_name="document-open-recent-symbolic")
+            hist = Gtk.Button(icon_name="cassa-document-open-recent-symbolic")
             hist.set_tooltip_text(_("Image history (layers)"))
             hist.add_css_class("flat")
             hist.connect("clicked", lambda _b, r=ref: self._image_history(r))
             actions.append(hist)
-            rm = Gtk.Button(icon_name="user-trash-symbolic")
+            rm = Gtk.Button(icon_name="cassa-user-trash-symbolic")
             rm.set_tooltip_text(_("Remove image"))
             rm.add_css_class("flat")
             rm.connect("clicked", lambda _b, i=iid, r=f"{repo}:{tag}": self._remove_image(i, r))
