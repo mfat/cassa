@@ -8,7 +8,8 @@ images, volumes, networks, and Compose projects from a clean native UI.
 > [sshpilot](https://github.com/mfat/sshpilot). Also manages **remote hosts over
 > SSH** — see *Remote hosts* below.
 
-![Cassa — Containers](screenshots/containers.png)
+<img width="1331" height="818" alt="Cassa" src="https://github.com/user-attachments/assets/b23304e3-eaa4-4f69-b79e-cf72c1a35599" />
+
 
 ## Features
 
