@@ -55,6 +55,15 @@ if gtkghostty_deps_found and not get_option('gtkghostty').disabled()
     'introspection=true',
   ])
   gtkghostty_libdir = prefix / get_option('libdir') / 'cassa'
+  # Flathub wants each part's licence in share/licenses/<app id>. /app is
+  # Flatpak's prefix; the other packages install these files themselves.
+  if prefix == '/app'
+    # A script, as Meson refuses install_data() on a subproject's files.
+    meson.add_install_script('sh', '-c',
+      'install -Dm644 -t "$DESTDIR$1" "$2/COPYING" "$2/NOTICE"', 'sh',
+      datadir / 'licenses' / app_id / 'gtkghostty',
+      meson.current_source_dir() / 'subprojects' / 'gtkghostty')
+  endif
   if get_option('bundle_libghostty_vt') and host_machine.system() == 'linux'
     # Under its soname, so the widget's DT_NEEDED resolves to this copy once
     # terminal.py has loaded it from here.
@@ -100,6 +109,10 @@ configure_file(
   install_dir: bindir,
   install_mode: 'rwxr-xr-x',
 )
+
+if prefix == '/app'
+  install_data('NOTICE', install_dir: datadir / 'licenses' / app_id / 'cassa')
+endif
 
 subdir('data')
 

@@ -53,12 +53,12 @@ the release tag:
         commit: <the tag's commit>
 ```
 
-`flatpak-builder-lint` then reports:
+`flatpak-builder-lint` passes with one warning,
+`finish-args-flatpak-spawn-access`: Cassa can run commands on the host. It
+needs no linter exception (checked December 2026), but Flathub reviews
+permissions separately, so the pull request must explain why Cassa needs it.
+"How it works in the sandbox" above has the facts.
 
-- `finish-args-flatpak-spawn-access` — needs a linter exception. Reason to
-  give: Cassa is a front end for the docker/podman and ssh command-line tools
-  installed on the host. It must run them as the user on the host, with the
-  user's Docker socket, SSH keys, agent and known_hosts; none of that can be
-  reached or bundled in the sandbox. (sshPilot has the same exception.)
-- `appstream-external-screenshot-url` — local builds only; Flathub mirrors
-  the screenshot when it builds.
+Flathub doesn't accept AI-generated or AI-assisted manifests, or AI-written
+pull request text: write both by hand. See its
+[requirements](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy).
