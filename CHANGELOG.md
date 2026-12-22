@@ -6,6 +6,11 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+- The app description now says that Docker or Podman must already be installed
+- The Flatpak includes the licences and credits for all of its bundled parts
+
 ## [0.6.0] - 2026-12-21
 
 - Light, dark or follow-system style, picked from the top of the main menu

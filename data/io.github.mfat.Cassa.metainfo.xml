@@ -54,6 +54,14 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.1" date="2026-12-22">
+      <description>
+        <ul>
+          <li>The app description now says that Docker or Podman must already be installed</li>
+          <li>The Flatpak includes the licences and credits for all of its bundled parts</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-21">
       <description>
         <ul>
