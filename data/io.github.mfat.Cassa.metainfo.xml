@@ -20,8 +20,9 @@
       <li>Add remote hosts reached over SSH with your existing keys</li>
     </ul>
     <p>
-      Cassa runs the docker or podman command-line tool you already have
-      installed, so it works with the same daemon and settings.
+      Docker or Podman must already be installed on your computer, or on the
+      remote host you connect to. Cassa works with your existing containers
+      and settings.
     </p>
   </description>
   <launchable type="desktop-id">io.github.mfat.Cassa.desktop</launchable>
