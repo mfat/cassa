@@ -6,6 +6,11 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+- Starting, stopping or restarting a stack now reaches all of its containers
+  when several compose files in one folder make up the stack
+- Stacks started with the old `docker-compose` tool can be deployed and edited
+  again: their compose files are now found in the right folder
+
 ## [0.6.1] - 2026-12-22
 
 - The app description now says that Docker or Podman must already be installed
