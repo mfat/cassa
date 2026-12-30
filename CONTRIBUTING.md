@@ -90,8 +90,9 @@ python3 -m pytest -q
 
 The release workflow (`.github/workflows/release.yml`) then runs the tests,
 builds the .deb, .rpm, AppImage and Flatpak for both architectures and the
-Arch package from the tag, installs and starts them on the oldest and newest
-systems the README names (`scripts/test-package.sh`), publishes the GitHub
+Arch package from the tag, installs and starts all but the Arch package on the
+oldest and newest systems the README names (`scripts/test-package.sh`, and
+`scripts/window-test.sh` for the Flatpak), publishes the GitHub
 release with all of them, and pushes the new `PKGBUILD` and `.SRCINFO` to the
 [AUR package](https://aur.archlinux.org/packages/cassa). The AUR push uses the
 `AUR_SSH_PRIVATE_KEY` repository secret, a key used for nothing else whose
