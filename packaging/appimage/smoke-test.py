@@ -73,5 +73,11 @@ if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
     if Gtk.init_check():
         term = ghostty.Terminal()
         assert term.get_columns() > 0
+        # Widgets built from templates inside the GTK and libadwaita files:
+        # they come out empty when patching the libraries broke those.
+        Adw.init()
+        for widget in (Gtk.DropDown(), Adw.TabBar(), Adw.WindowTitle()):
+            assert widget.get_first_child() is not None, \
+                "%s has no content: library resources unreadable" % type(widget).__name__
         print("smoke test: terminal widget and GTK OK")
 print("smoke test: OK")

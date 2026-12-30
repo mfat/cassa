@@ -93,6 +93,7 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 - The .deb now also installs on Ubuntu 24.04 and systems based on it, such as Zorin OS 18 and Linux Mint 22
 - There is a package for Fedora 44 too, not only for Fedora 45
 - Fedora: the app now also starts when it was installed without the optional packages
+- The AppImage for ARM computers starts: every earlier one crashed at once
 - The download page now says which file is for which computer: the ARM files do not start on an Intel or AMD PC
 - Starting, stopping or restarting a stack now reaches all of its containers when several compose files in one folder make up the stack
 - Stacks started with the old `docker-compose` tool can be deployed and edited again: their compose files are now found in the right folder

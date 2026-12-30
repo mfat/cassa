@@ -51,7 +51,7 @@ fi
 VERSION=${VERSION#v}
 
 [ -x "$PYTHON_BIN" ] || die "no Python interpreter at $PYTHON_BIN (set PYTHON_BIN)"
-for tool in meson ninja patchelf glib-compile-schemas glib-compile-resources ldconfig ldd; do
+for tool in meson ninja patchelf readelf glib-compile-schemas glib-compile-resources ldconfig ldd; do
     command -v "$tool" >/dev/null || die "$tool is required but not installed"
 done
 
@@ -298,16 +298,37 @@ echo "bundled ${#COLLECTED[@]} shared libraries"
 #    the app starts run against the host's libraries.
 # --------------------------------------------------------------------------
 log "Setting \$ORIGIN RPATHs"
+# Where the code expects its data: every PROGBITS section and its address.
+data_addresses() {
+    readelf -SW "$1" | sed 's/^ *\[ *[0-9]*\] *//' |
+        awk '$2 == "PROGBITS" && $1 != ".interp" { print $1, $3 }' | sort
+}
+# patchelf makes room for a longer path by moving the first sections of the
+# file. In the aarch64 GTK and libadwaita those are .gresource.*, which the
+# code then looks for in the old place: every built-in template is missing and
+# the app aborts. Such a library is left as it was; without a RUNPATH of its
+# own, the loader finds its dependencies through the interpreter's DT_RPATH
+# (--force-rpath below), which libraries inherit, unlike a RUNPATH.
 set_rpath() {
     local elf=$1 rel
     rel=$(realpath --relative-to="$(dirname "$elf")" "$LIBDIR")
+    cp -p "$elf" "$BUILD_DIR/unpatched"
     if [ "$rel" = "." ]; then
         patchelf --set-rpath '$ORIGIN' "$elf" 2>/dev/null || true
     else
         patchelf --set-rpath "\$ORIGIN/$rel" "$elf" 2>/dev/null || true
     fi
+    if [ "$(data_addresses "$elf")" != "$(data_addresses "$BUILD_DIR/unpatched")" ]; then
+        cp -p "$BUILD_DIR/unpatched" "$elf"
+        [ -z "$(patchelf --print-rpath "$elf")" ] ||
+            die "$(basename "$elf") has its own library path and patchelf breaks it"
+        echo "left unpatched: $(basename "$elf")"
+    fi
 }
-set_rpath "$APPDIR/usr/bin/python$PY_VER"
+PYTHON_ELF="$APPDIR/usr/bin/python$PY_VER"
+before=$(data_addresses "$PYTHON_ELF")
+patchelf --force-rpath --set-rpath '$ORIGIN/../lib' "$PYTHON_ELF"
+[ "$before" = "$(data_addresses "$PYTHON_ELF")" ] || die "patchelf broke $PYTHON_ELF"
 while IFS= read -r -d '' elf; do
     set_rpath "$elf"
 done < <(find "$LIBDIR" "$MODULEDIR" \( -name '*.so' -o -name '*.so.*' \) \
