@@ -73,8 +73,11 @@ jobs:
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        # One package per Fedora release: each has its own Python version, and
+        # the package installs into that Python's site-packages.
+        fedora: [44, 45]
     runs-on: ${{ matrix.runner }}
-    container: fedora:latest
+    container: fedora:${{ matrix.fedora }}
     steps:
       # git before the checkout, so it is a clone (git archive below).
       - name: Build tools
@@ -97,7 +100,7 @@ jobs:
           rpm -qpR dist/*.rpm
       - uses: actions/upload-artifact@v7
         with:
-          name: rpm-${{ matrix.runner }}
+          name: rpm-fc${{ matrix.fedora }}-${{ matrix.runner }}
           path: dist/*.rpm
 
   appimage:
@@ -204,9 +207,62 @@ jobs:
           name: flatpak-${{ matrix.arch }}
           path: '*.flatpak'
 
+  # Install and start the built packages where users will: the oldest and the
+  # newest system the README names for each (mfat/cassa#1).
+  test-packages:
+    needs: [deb, rpm, appimage]
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'debian:13', 'ubuntu:26.04']
+        package: [deb, appimage]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - {image: 'fedora:44', package: rpm-fc44, runner: ubuntu-24.04}
+          - {image: 'fedora:44', package: rpm-fc44, runner: ubuntu-24.04-arm}
+          - {image: 'fedora:45', package: rpm-fc45, runner: ubuntu-24.04}
+          - {image: 'fedora:45', package: rpm-fc45, runner: ubuntu-24.04-arm}
+          - {image: 'fedora:45', package: appimage, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.package }}-${{ matrix.runner }}
+          path: dist
+      - name: Install and start it
+        run: |
+          file=$(find dist -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage')
+          docker run --rm --init -v "$PWD:/src:ro" "${{ matrix.image }}" \
+            bash /src/scripts/test-package.sh "/src/$file"
+
+  test-flatpak:
+    needs: flatpak
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: x86_64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64}
+    # On the runner itself: Ubuntu 24.04, with its older Flatpak.
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: dist
+      - name: Install and start it
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends flatpak xvfb xauth xdotool
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive dist/*.flatpak
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
+            scripts/window-test.sh flatpak run --user io.github.mfat.Cassa
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [deb, rpm, appimage, arch, flatpak]
+    needs: [deb, rpm, appimage, arch, flatpak, test-packages, test-flatpak]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -223,6 +279,22 @@ jobs:
             on && /^## \[/ { exit }
             on { print }' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::no CHANGELOG.md section for $version"; exit 1; }
+          # GitHub lists the ARM files first, and they do not start on a PC.
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cat >> notes.md <<NOTES
+
+          ### Which file do I need?
+
+          | | Most PCs and laptops (Intel or AMD) | ARM computers |
+          |---|---|---|
+          | Any distribution | [AppImage]($url/cassa-$version-linux-x86_64.AppImage) | [AppImage]($url/cassa-$version-linux-aarch64.AppImage) |
+          | Flatpak | [Flatpak]($url/cassa-$version-x86_64.flatpak) | [Flatpak]($url/cassa-$version-aarch64.flatpak) |
+          | Fedora 45 | [.rpm]($url/cassa-$version-1.fc45.x86_64.rpm) | [.rpm]($url/cassa-$version-1.fc45.aarch64.rpm) |
+          | Fedora 44 | [.rpm]($url/cassa-$version-1.fc44.x86_64.rpm) | [.rpm]($url/cassa-$version-1.fc44.aarch64.rpm) |
+          | Debian, Ubuntu, Mint, Zorin OS | [.deb]($url/cassa_${version}_amd64.deb) | [.deb]($url/cassa_${version}_arm64.deb) |
+
+          A file for the other kind of computer does not start.
+          NOTES
           cat notes.md
       - name: Create the release
         env:

@@ -31,7 +31,7 @@ Depends: ${python3:Depends},
          ${shlibs:Depends},
          python3-gi,
          gir1.2-gtk-4.0,
-         gir1.2-adw-1 (>= 1.6),
+         gir1.2-adw-1 (>= 1.5),
          gir1.2-secret-1,
          openssh-client
 # gir1.2-girepository-2.0: how PyGObject before 3.52 adds the bundled

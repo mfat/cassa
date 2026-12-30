@@ -5,7 +5,7 @@
 Cassa needs these system packages (GObject-introspection libraries, not
 installable with pip):
 
-- GTK 4, libadwaita 1.6 or newer, PyGObject (`python3-gi`)
+- GTK 4, libadwaita 1.5 or newer, PyGObject (`python3-gi`)
 - For terminal tabs, either gtkghostty (see below) or Vte 3.91
 - A working `docker` or `podman` CLI
 
@@ -90,8 +90,9 @@ python3 -m pytest -q
 
 The release workflow (`.github/workflows/release.yml`) then runs the tests,
 builds the .deb, .rpm, AppImage and Flatpak for both architectures and the
-Arch package from the tag, publishes the GitHub release with all of them, and
-pushes the new `PKGBUILD` and `.SRCINFO` to the
+Arch package from the tag, installs and starts them on the oldest and newest
+systems the README names (`scripts/test-package.sh`), publishes the GitHub
+release with all of them, and pushes the new `PKGBUILD` and `.SRCINFO` to the
 [AUR package](https://aur.archlinux.org/packages/cassa). The AUR push uses the
 `AUR_SSH_PRIVATE_KEY` repository secret, a key used for nothing else whose
 public half is in the AUR account; without the secret the release still

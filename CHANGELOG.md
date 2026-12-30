@@ -6,6 +6,13 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+- The .deb now also installs on Ubuntu 24.04 and systems based on it, such as
+  Zorin OS 18 and Linux Mint 22
+- There is a package for Fedora 44 too, not only for Fedora 45
+- Fedora: the app now also starts when it was installed without the optional
+  packages
+- The download page now says which file is for which computer: the ARM files
+  do not start on an Intel or AMD PC
 - Starting, stopping or restarting a stack now reaches all of its containers
   when several compose files in one folder make up the stack
 - Stacks started with the old `docker-compose` tool can be deployed and edited

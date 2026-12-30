@@ -23,14 +23,22 @@ machine or on remote hosts over SSH. It grew out of the Docker Console in
 
 ## Install
 
-Every [release](https://github.com/mfat/cassa/releases) has ready-made
-packages for x86_64 and aarch64:
+Get the file for your system from the
+[latest release](https://github.com/mfat/cassa/releases/latest). Each comes in
+two versions, and only the right one starts:
+
+- **Most PCs and laptops** (Intel or AMD): the file with `x86_64` or `amd64`
+  in its name.
+- **ARM computers** (such as a Raspberry Pi): `aarch64` or `arm64`.
+
+Not sure? `uname -m` in a terminal prints which one you have.
 
 - **AppImage** (any distribution): make it executable and run it.
 - **Flatpak:** `flatpak install --user ./cassa-*.flatpak` (the GNOME runtime
   comes from Flathub).
-- **Debian 13 / Ubuntu 25.04 and newer:** `sudo apt install ./cassa_*.deb`
-- **Fedora:** `sudo dnf install ./cassa-*.rpm`
+- **Debian 13, Ubuntu 24.04, Zorin OS 18, Linux Mint 22 and newer:** `sudo apt install ./cassa_*.deb`
+- **Fedora 44 and 45:** `sudo dnf install ./cassa-*.rpm`, with the file for your
+  version (`fc44` or `fc45` in its name)
 - **Arch Linux:** the [AUR package](https://aur.archlinux.org/packages/cassa).
 
 Cassa uses the `docker` or `podman` and `ssh` already on your system. If your

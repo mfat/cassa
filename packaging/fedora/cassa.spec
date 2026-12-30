@@ -42,6 +42,11 @@ Requires:       python3-gobject
 Requires:       gtk4 >= 4.14
 Requires:       libadwaita >= 1.6
 Requires:       libsecret
+# The cairo-1.0 typelib, without which Gtk-4.0 does not import. Fedora ships
+# it here and pulls it in only as a weak dependency.
+Requires:       gobject-introspection
+# GTK opens libGLESv2 at run time and aborts without it.
+Requires:       libglvnd-gles
 Requires:       openssh-clients
 Recommends:     (podman or docker-cli or moby-engine)
 
