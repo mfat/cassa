@@ -271,30 +271,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-      - name: Release notes from CHANGELOG.md
+      - name: Release page (downloads per system, then CHANGELOG.md)
         run: |
-          version=${GITHUB_REF_NAME#v}
-          awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }' CHANGELOG.md > notes.md
-          [ -s notes.md ] || { echo "::error::no CHANGELOG.md section for $version"; exit 1; }
-          # GitHub lists the ARM files first, and they do not start on a PC.
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-          cat >> notes.md <<NOTES
-
-          ### Which file do I need?
-
-          | | Most PCs and laptops (Intel or AMD) | ARM computers |
-          |---|---|---|
-          | Any distribution | [AppImage]($url/cassa-$version-linux-x86_64.AppImage) | [AppImage]($url/cassa-$version-linux-aarch64.AppImage) |
-          | Flatpak | [Flatpak]($url/cassa-$version-x86_64.flatpak) | [Flatpak]($url/cassa-$version-aarch64.flatpak) |
-          | Fedora 45 | [.rpm]($url/cassa-$version-1.fc45.x86_64.rpm) | [.rpm]($url/cassa-$version-1.fc45.aarch64.rpm) |
-          | Fedora 44 | [.rpm]($url/cassa-$version-1.fc44.x86_64.rpm) | [.rpm]($url/cassa-$version-1.fc44.aarch64.rpm) |
-          | Debian, Ubuntu, Mint, Zorin OS | [.deb]($url/cassa_${version}_amd64.deb) | [.deb]($url/cassa_${version}_arm64.deb) |
-
-          A file for the other kind of computer does not start.
-          NOTES
+          scripts/release-notes.py "${GITHUB_REF_NAME#v}" $(find artifacts -type f) > notes.md
           cat notes.md
       - name: Create the release
         env:
