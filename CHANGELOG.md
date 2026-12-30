@@ -6,6 +6,8 @@ AppStream metainfo, `debian/changelog` and the RPM spec.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-31
+
 - The .deb now also installs on Ubuntu 24.04 and systems based on it, such as
   Zorin OS 18 and Linux Mint 22
 - There is a package for Fedora 44 too, not only for Fedora 45
